@@ -1,0 +1,50 @@
+# Scaffolding de plataforma nativa — gerado por scripts/bootstrap-platforms.sh,
+# tem o nome do projeto embutido (rename-template.sh regenera do zero).
+/app/android/
+/app/linux/
+/app/web/
+
+# Código gerado — nunca editado à mão (ver scripts/gen-proto.sh, `flutter
+# gen-l10n` via pubspec `generate: true`).
+/app/lib/l10n/gen/
+/app/lib/sync/proto/
+/cli/internal/protocol/*.pb.go
+
+# Segredos de assinatura de release (SPEC.md §15/§18) — nunca versionados.
+# Ver scripts/setup-android-signing.sh e scripts/sign-release.sh.
+/app/keystore.properties
+*.jks
+*.keystore
+minisign.key
+
+# Build outputs
+/app/build/
+/app/flutter_*.log
+/cli/dl_news-cli
+/cli/dist/
+/build/
+
+# Dart/Flutter
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.g.dart.bak
+
+# Go
+/cli/vendor/
+
+# Config de comunicação dev→usuário (pubkey do desenvolvedor, relays)
+# Ver app/lib/crypto/dev_config.dart e cli/cmd/ping.go
+dev_config.json
+
+# Editores/SO
+.DS_Store
+.idea/
+*.iml
+*.swp
+
+# Rascunho de progresso de agentes (convenção pessoal, não é artefato do produto)
+/.agent/
+
+# Lock de runtime do mimocode (estado transitório, contém pid)
+/.mimocode/.cron-lock
