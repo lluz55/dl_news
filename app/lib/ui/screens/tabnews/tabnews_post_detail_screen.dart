@@ -1,0 +1,204 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../../domain/hn/story_state_controller.dart';
+import '../../../domain/tabnews/post.dart';
+import '../../../domain/tabnews/comment.dart';
+import '../../../domain/tabnews/tabnews_providers.dart';
+import '../../../l10n/gen/app_localizations.dart';
+import '../../widgets/safe_markdown_body.dart';
+import 'tabnews_comment_tile.dart';
+
+class TabNewsPostDetailScreen extends ConsumerStatefulWidget {
+  const TabNewsPostDetailScreen({
+    super.key,
+    required this.username,
+    required this.slug,
+  });
+
+  final String username;
+  final String slug;
+
+  @override
+  ConsumerState<TabNewsPostDetailScreen> createState() =>
+      _TabNewsPostDetailScreenState();
+}
+
+class _TabNewsPostDetailScreenState
+    extends ConsumerState<TabNewsPostDetailScreen> {
+  @override
+  void initState() {
+    super.initState();
+    ref
+        .read(storyStateControllerProvider)
+        .markRead('tn:${widget.username}/${widget.slug}');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final postAsync = ref.watch(
+      tabnewsPostProvider(
+        (username: widget.username, slug: widget.slug),
+      ),
+    );
+    final l10n = AppLocalizations.of(context)!;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.postDetailTitle)),
+      body: postAsync.when(
+        data: (post) => _PostDetailBody(post: post),
+        error: (error, stack) => Center(child: Text(l10n.postLoadError)),
+        loading: () => const Center(child: CircularProgressIndicator()),
+      ),
+    );
+  }
+}
+
+class _PostDetailBody extends ConsumerWidget {
+  const _PostDetailBody({required this.post});
+
+  final TabNewsPost post;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final commentsAsync = ref.watch(tabnewsCommentsProvider((
+      username: post.ownerUsername,
+      slug: post.slug,
+    )));
+
+    // `CustomScrollView` com `SliverList.builder` para os comentários: só os
+    // visíveis são construídos. Antes, a árvore inteira era achatada num
+    // `Column` ansioso dentro de um `ListView` — um post com muitos
+    // comentários construía todos os tiles de uma vez.
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.all(16),
+          sliver: SliverToBoxAdapter(child: _PostHeader(post: post)),
+        ),
+        ...commentsAsync.when(
+          data: (comments) {
+            final flat = _flattenComments(comments);
+            if (flat.isEmpty) {
+              return [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(l10n.commentsEmptyState),
+                  ),
+                ),
+              ];
+            }
+            return [
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                sliver: SliverList.builder(
+                  itemCount: flat.length,
+                  itemBuilder: (context, i) {
+                    final (comment, depth) = flat[i];
+                    return TabNewsCommentTile(comment: comment, depth: depth);
+                  },
+                ),
+              ),
+            ];
+          },
+          loading: () => const [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+                child: LinearProgressIndicator(),
+              ),
+            ),
+          ],
+          error: (error, stack) => [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+                child: Text(l10n.postLoadError),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Achata a árvore de comentários (DFS, mantendo a profundidade para a
+/// indentação) numa lista plana consumível por `SliverList.builder`.
+List<(TabNewsComment, int)> _flattenComments(List<TabNewsComment> roots) {
+  final flat = <(TabNewsComment, int)>[];
+  void walk(List<TabNewsComment> list, int depth) {
+    for (final comment in list) {
+      flat.add((comment, depth));
+      if (comment.children.isNotEmpty) walk(comment.children, depth + 1);
+    }
+  }
+
+  walk(roots, 0);
+  return flat;
+}
+
+class _PostHeader extends StatelessWidget {
+  const _PostHeader({required this.post});
+
+  final TabNewsPost post;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final url = post.sourceUrl;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(post.title, style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 8),
+        Text(
+          l10n.postSubtitle(
+            post.tabcoins,
+            post.ownerUsername,
+            _absoluteTime(post.publishedAt),
+            post.childrenDeepCount,
+          ),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        if (url != null) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () =>
+                launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+            icon: const Icon(Icons.open_in_new),
+            label: Text(post.urlHost ?? url),
+          ),
+        ],
+        if (post.body != null) ...[
+          const SizedBox(height: 12),
+          SafeMarkdownBody(
+            data: post.body!,
+            selectable: true,
+            onTapLink: (text, href, title) {
+              if (href != null) {
+                launchUrl(
+                  Uri.parse(href),
+                  mode: LaunchMode.externalApplication,
+                );
+              }
+            },
+          ),
+        ],
+        const Divider(height: 32),
+        Text(
+          l10n.commentsSectionTitle,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+}
+
+String _absoluteTime(DateTime time) =>
+    '${time.day.toString().padLeft(2, '0')}/${time.month.toString().padLeft(2, '0')}/${time.year}';

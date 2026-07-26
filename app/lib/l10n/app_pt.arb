@@ -1,0 +1,232 @@
+{
+  "@@locale": "pt",
+  "appTitle": "DL_News",
+  "navStories": "Principais",
+  "navTabNews": "TabNews",
+  "navFavorites": "Favoritos",
+  "navSettings": "Config",
+  "feedEmptyState": "Nenhum post no momento.",
+  "feedError": "Erro: {error}",
+  "@feedError": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "postSubtitle": "{score} pontos por {by} · {time} · {comments} comentários",
+  "@postSubtitle": {
+    "placeholders": {
+      "score": { "type": "int" },
+      "by": { "type": "String" },
+      "time": { "type": "String" },
+      "comments": { "type": "int" }
+    }
+  },
+  "postFavoriteTooltip": "Favoritar",
+  "postLoadError": "Não foi possível carregar.",
+  "postDetailTitle": "Post",
+  "commentsSectionTitle": "Comentários",
+  "commentsEmptyState": "Sem comentários ainda.",
+  "commentDeletedPlaceholder": "[comentário removido]",
+  "favoritesEmptyState": "Nenhum favorito ainda.",
+  "timeJustNow": "agora",
+  "timeMinutesAgo": "{minutes}min atrás",
+  "@timeMinutesAgo": {
+    "placeholders": { "minutes": { "type": "int" } }
+  },
+  "timeHoursAgo": "{hours}h atrás",
+  "@timeHoursAgo": {
+    "placeholders": { "hours": { "type": "int" } }
+  },
+  "timeDaysAgo": "{days}d atrás",
+  "@timeDaysAgo": {
+    "placeholders": { "days": { "type": "int" } }
+  },
+  "actionCancel": "Cancelar",
+  "actionSave": "Salvar",
+  "actionRetry": "Tentar novamente",
+  "actionOk": "OK",
+  "settingsScreenTitle": "Configurações",
+  "settingsAppearanceTitle": "Aparência",
+  "settingsThemeModeSystem": "Sistema",
+  "settingsThemeModeLight": "Claro",
+  "settingsThemeModeDark": "Escuro",
+  "settingsSeedColorLabel": "Cor de destaque",
+  "settingsDynamicColorLabel": "Cor dinâmica do sistema",
+  "settingsDynamicColorSubtitle": "Usa a paleta do papel de parede (Material You) quando disponível, em vez da cor escolhida acima.",
+  "settingsRelaysTitle": "Relays",
+  "settingsRelaysSubtitle": "Toque para editar a lista de relays (SPEC §7.3).",
+  "settingsRelaysEmpty": "Nenhum relay configurado.",
+  "relaysScreenTitle": "Relays",
+  "relaysEmptyState": "Nenhum relay configurado. Toque em + para adicionar.",
+  "relaysAddTooltip": "Adicionar relay",
+  "relaysTestAction": "Testar conexão",
+  "relaysTestAllAction": "Testar todos",
+  "relaysRemoveAction": "Remover",
+  "relaysStatusUntested": "Ainda não testado",
+  "relaysStatusChecking": "Testando…",
+  "relaysStatusOk": "Conectado · {ms} ms",
+  "@relaysStatusOk": {
+    "placeholders": { "ms": { "type": "int" } }
+  },
+  "relaysStatusError": "Falha ao conectar: {error}",
+  "@relaysStatusError": {
+    "placeholders": { "error": { "type": "String" } }
+  },
+  "relaysInfoUnavailable": "Informações indisponíveis (relay pode não suportar NIP-11).",
+  "relaysInfoSupportedNips": "NIPs suportados: {nips}",
+  "@relaysInfoSupportedNips": {
+    "placeholders": { "nips": { "type": "String" } }
+  },
+  "relaysAddDialogTitle": "Adicionar relay",
+  "relaysAddDialogHint": "wss://relay.exemplo.org",
+  "relaysInvalidUrl": "URL inválida — precisa começar com ws:// ou wss://",
+  "relaysDuplicateUrl": "Este relay já está na lista.",
+  "settingsVersionTitle": "Versão",
+  "settingsVersionLoading": "carregando…",
+  "hiddenConversationsTitle": "Conversas",
+  "hiddenConversationsEmpty": "Nenhuma conversa ainda.",
+  "hiddenAddContactTooltip": "Adicionar contato",
+  "hiddenAddContactDialogTitle": "Novo contato",
+  "hiddenAddContactAliasHint": "Nome",
+  "hiddenAddContactPubkeyHint": "Chave pública (npub ou hex)",
+  "hiddenAddContactInvalidPubkey": "Chave pública inválida",
+  "hiddenAddContactScanTooltip": "Escanear QR",
+  "hiddenAddContactScanTitle": "Escanear contato",
+  "qrScannerInstruction": "Aponte a câmera para o QR code",
+  "qrScannerCameraError": "Não foi possível acessar a câmera.",
+  "hiddenChatEmpty": "Nenhuma mensagem ainda.",
+  "hiddenChatMessageHint": "Mensagem",
+  "hiddenChatSendTooltip": "Enviar",
+  "hiddenChatSaveContactTooltip": "Salvar contato",
+  "hiddenMyConnectionTooltip": "Minha conexão",
+  "hiddenMyConnectionTitle": "Minha conexão",
+  "hiddenMyConnectionExplanation": "Compartilhe esta chave com alguém fora deste app para que a pessoa possa te adicionar como contato.",
+  "hiddenMyConnectionCopy": "Copiar",
+  "hiddenMyConnectionCopied": "Chave copiada",
+  "hiddenSecurityTooltip": "Segurança",
+  "hiddenSecuritySettingsTitle": "Segurança do modo seguro",
+  "hiddenSecurityModeInactivity": "Bloquear por inatividade",
+  "hiddenSecurityModeInactivityDescription": "Tranca depois de um período sem nenhum toque ou tecla. O cronômetro reinicia a cada uso.",
+  "hiddenSecurityModeContinuous": "Bloquear após tempo fixo",
+  "hiddenSecurityModeContinuousDescription": "Tranca um tempo fixo depois de desbloquear, mesmo com uso ativo — não reinicia.",
+  "hiddenSecurityTimeoutLabel": "Tempo até trancar",
+  "hiddenSecurityTimeoutSeconds": "{seconds} segundos",
+  "@hiddenSecurityTimeoutSeconds": {
+    "placeholders": { "seconds": { "type": "int" } }
+  },
+  "hiddenSecurityTimeoutMinutes": "{minutes} minutos",
+  "@hiddenSecurityTimeoutMinutes": {
+    "placeholders": { "minutes": { "type": "int" } }
+  },
+  "hiddenSecurityAggressiveLockLabel": "Travar ao perder foco",
+  "hiddenSecurityAggressiveLockDescription": "Tranca o baú automaticamente quando o app é colocado em segundo plano ou minimizado.",
+  "hiddenDeviceSyncTitle": "Sincronizar dispositivo",
+  "hiddenDeviceSyncExportTile": "Mostrar QR deste dispositivo",
+  "hiddenDeviceSyncExportSubtitle": "Vincule um novo dispositivo a esta identidade",
+  "hiddenDeviceSyncImportTile": "Vincular a partir de outro dispositivo",
+  "hiddenDeviceSyncImportSubtitle": "Escaneie o QR mostrado no outro dispositivo",
+  "hiddenDeviceSyncExportTitle": "QR deste dispositivo",
+  "hiddenDeviceSyncExportWarning": "Este QR code contém sua chave secreta completa. Qualquer pessoa com acesso a ele pode ler suas conversas e se passar por você. Mostre apenas para um dispositivo em que você confia, longe de câmeras.",
+  "hiddenDeviceSyncExportReveal": "Toque para revelar",
+  "hiddenDeviceSyncExportHideAgain": "Ocultar",
+  "hiddenDeviceSyncExportCopy": "Copiar",
+  "hiddenDeviceSyncImportTitle": "Vincular dispositivo",
+  "hiddenDeviceSyncImportExplanation": "Escaneie o QR mostrado em \"Mostrar QR deste dispositivo\" no outro dispositivo para sincronizar as conversas dele aqui.",
+  "hiddenDeviceSyncImportScanAction": "Escanear QR",
+  "hiddenDeviceSyncImportScanTitle": "Escanear dispositivo",
+  "hiddenDeviceSyncImportInvalidCode": "Este QR code não é uma chave válida de vinculação.",
+  "hiddenDeviceSyncImportConfirmTitle": "Confirmar vinculação?",
+  "hiddenDeviceSyncImportConfirmBody": "Este dispositivo passará a usar a mesma identidade do dispositivo escaneado e sincronizará as conversas dele. A identidade atual deste dispositivo será substituída — essa ação não pode ser desfeita.",
+  "hiddenDeviceSyncImportConfirmAction": "Vincular",
+  "hiddenDeviceSyncImportDoneTitle": "Dispositivo vinculado",
+  "hiddenDeviceSyncImportDone": "A identidade foi atualizada. Tranque e destranque o baú novamente para sincronizar as conversas do outro dispositivo.",
+  "vaultSetupUnsupportedWeb": "Ainda não disponível na Web (armazenamento local pendente).",
+  "vaultSetupTitle": "Configurar sequência secreta",
+  "vaultSetupRevealEntryInstruction": "Digite uma sequência de {n} teclas para revelar o baú. Escolha algo que você vai lembrar — não há como recuperar depois.",
+  "@vaultSetupRevealEntryInstruction": {
+    "placeholders": {
+      "n": { "type": "int" }
+    }
+  },
+  "vaultSetupRevealConfirmInstruction": "Digite a mesma sequência de novo, para confirmar.",
+  "vaultSetupPanicEntryInstruction": "Agora escolha uma sequência de {n} teclas diferente: esta é a de pânico — apaga tudo, sem aviso e sem confirmação.",
+  "@vaultSetupPanicEntryInstruction": {
+    "placeholders": {
+      "n": { "type": "int" }
+    }
+  },
+  "vaultSetupPanicConfirmInstruction": "Digite a sequência de pânico de novo, para confirmar.",
+  "vaultSetupRevealEntryInstructionPattern": "Desenhe um padrão com 4+ pontos no grid para revelar o baú. Escolha algo que você vai lembrar — não há como recuperar depois.",
+  "vaultSetupRevealConfirmInstructionPattern": "Desenhe o mesmo padrão de novo, para confirmar.",
+  "vaultSetupPanicEntryInstructionPattern": "Agora escolha um padrão diferente: este é o de pânico — apaga tudo, sem aviso e sem confirmação.",
+  "vaultSetupPanicConfirmInstructionPattern": "Desenhe o padrão de pânico de novo, para confirmar.",
+  "vaultSetupDoneMessagePattern": "Pronto. Para desbloquear, toque em Configurações 3 vezes e desenhe seu padrão.",
+  "vaultSetupMismatchError": "As duas sequências não coincidiram. Tente de novo.",
+  "vaultSetupSameAsRevealError": "A sequência de pânico precisa ser diferente da de revelação. Tente de novo.",
+  "vaultSetupTapRevealEntryInstruction": "Toque {n} vezes nos itens da barra de navegação para criar sua sequência de revelação.",
+  "@vaultSetupTapRevealEntryInstruction": {
+    "placeholders": {
+      "n": { "type": "int" }
+    }
+  },
+  "vaultSetupTapRevealConfirmInstruction": "Repita a mesma sequência para confirmar.",
+  "vaultSetupTapPanicEntryInstruction": "Agora escolha uma sequência DIFERENTE: esta é a de pânico — apaga tudo sem aviso.",
+  "vaultSetupTapPanicConfirmInstruction": "Repita a sequência de pânico para confirmar.",
+  "vaultSetupTapDoneMessage": "Pronto. Para desbloquear, toque em Configurações 3 vezes e toque sua sequência na barra de navegação.",
+  "vaultSetupTapNavbarHint": "Toque na barra de navegação abaixo",
+  "vaultSetupTapStepIndicator": "Passo {step} de {total}",
+  "@vaultSetupTapStepIndicator": {
+    "placeholders": {
+      "step": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "vaultSetupTapProgress": "{count} de {total} toques",
+  "@vaultSetupTapProgress": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "vaultSetupSaving": "Configurando…",
+  "vaultSetupDoneMessage": "Pronto. Para entrar, digite a sequência de revelação em qualquer tela do app.",
+  "vaultSetupDoneAction": "Concluir",
+  "vaultUnlockDrawPattern": "Desenhe seu padrão para desbloquear",
+  "devUpdateBadgeLabel": "Nova versão disponível",
+  "settingsFeedSourceTitle": "Fonte de notícias",
+  "onboardingTitle": "Bem-vindo ao DL_News",
+  "onboardingSubtitle": "Escolha sua fonte de conteúdo preferida para começar.",
+  "onboardingChooseSource": "Qual você prefere?",
+  "onboardingHNSubtitle": "Comunidade global de tecnologia e startups.",
+  "onboardingTabNewsSubtitle": "Conteúdo brasileiro de programação e tecnologia.",
+  "onboardingStart": "Começar",
+  "onboardingChooseTheme": "Escolha seu tema",
+  "onboardingThemeSystem": "Sistema",
+  "onboardingThemeLight": "Claro",
+  "onboardingThemeDark": "Escuro",
+  "onboardingThemeSubtitle": "Você pode mudar depois nas configurações.",
+  "settingsResetTitle": "Resetar configurações",
+  "settingsResetAction": "Resetar app",
+  "settingsResetWarning": "Isso irá limpar suas preferências, relays e históricos de leitura. O aplicativo reiniciará com as configurações padrão.",
+  "settingsResetConfirm": "Confirmar reset",
+  "settingsResetDone": "Configurações resetadas.",
+  "settingsTrueDarkLabel": "Preto puro no modo escuro",
+  "settingsTrueDarkSubtitle": "Usa fundo preto verdadeiro (#000) no modo escuro — economiza bateria em telas OLED.",
+  "settingsHighContrastLabel": "Alto contraste",
+  "settingsHighContrastSubtitle": "Aumenta contraste, bordas e peso de fonte (WCAG AAA) — ideal para acessibilidade.",
+  "settingsNostrIdentityTitle": "Identidade Nostr",
+  "settingsNostrIdentityNpub": "Sua chave pública (npub):",
+  "settingsNostrIdentityNsec": "Sua chave secreta (nsec):",
+  "settingsNostrIdentityReveal": "Mostrar chave secreta",
+  "settingsNostrIdentityHide": "Ocultar chave secreta",
+  "settingsNostrIdentityGenerate": "Gerar Nova Identidade",
+  "settingsNostrIdentityImport": "Importar nsec/hex",
+  "settingsNostrIdentityImportDialogTitle": "Importar Identidade Nostr",
+  "settingsNostrIdentityImportHint": "Cole sua chave nsec ou hex privada",
+  "settingsNostrIdentityInvalidKey": "Chave secreta inválida. Deve ser nsec ou hex com 64 caracteres.",
+  "settingsNostrIdentityGenerateConfirmTitle": "Gerar nova identidade?",
+  "settingsNostrIdentityGenerateConfirmBody": "Sua identidade atual será substituída por uma nova chave gerada. Essa ação não pode ser desfeita e você perderá o histórico de sincronização com seus outros dispositivos a menos que tenha feito backup da chave atual.",
+  "settingsNostrIdentityImportConfirmTitle": "Confirmar importação?",
+  "settingsNostrIdentityImportConfirmBody": "A identidade atual deste dispositivo será substituída pela chave inserida. Essa ação não pode ser desfeita.",
+  "settingsNostrIdentityCopied": "Copiado para a área de transferência."
+}
