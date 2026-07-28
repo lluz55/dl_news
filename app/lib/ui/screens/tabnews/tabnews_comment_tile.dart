@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../data/providers.dart';
+import '../../../domain/reader_settings.dart';
 import '../../../domain/tabnews/comment.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../widgets/safe_markdown_body.dart';
@@ -14,23 +18,52 @@ const _depthColors = <Color>[
   Color(0xFF00BCD4),
 ];
 
-class TabNewsCommentTile extends StatefulWidget {
-  const TabNewsCommentTile({super.key, required this.comment, this.depth = 0});
+class TabNewsCommentTile extends ConsumerWidget {
+  const TabNewsCommentTile({
+    super.key,
+    required this.comment,
+    this.depth = 0,
+  });
 
   final TabNewsComment comment;
   final int depth;
 
   @override
-  State<TabNewsCommentTile> createState() => _TabNewsCommentTileState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(readerSettingsProvider).valueOrNull ??
+        ReaderSettings.defaults;
+    return _CommentBody(
+      comment: comment,
+      depth: depth,
+      settings: settings,
+    );
+  }
 }
 
-class _TabNewsCommentTileState extends State<TabNewsCommentTile> {
+class _CommentBody extends StatefulWidget {
+  const _CommentBody({
+    required this.comment,
+    required this.depth,
+    required this.settings,
+  });
+
+  final TabNewsComment comment;
+  final int depth;
+  final ReaderSettings settings;
+
+  @override
+  State<_CommentBody> createState() => _CommentBodyState();
+}
+
+class _CommentBodyState extends State<_CommentBody> {
   bool _collapsed = false;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final settings = widget.settings;
+    final fontFamily = settings.useMonoFont ? 'monospace' : null;
 
     if (widget.comment.deleted || widget.comment.body == null) {
       return Padding(
@@ -113,17 +146,30 @@ class _TabNewsCommentTileState extends State<TabNewsCommentTile> {
                 ),
                 if (!_collapsed) ...[
                   const SizedBox(height: 4),
-                  SafeMarkdownBody(
-                    data: widget.comment.body!,
-                    selectable: true,
-                    onTapLink: (text, href, title) {
-                      if (href != null) {
-                        launchUrl(
-                          Uri.parse(href),
-                          mode: LaunchMode.externalApplication,
-                        );
-                      }
-                    },
+                  DefaultTextStyle(
+                    style: TextStyle(
+                      fontSize: settings.fontSize,
+                      fontFamily: fontFamily,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                    child: SafeMarkdownBody(
+                      data: widget.comment.body!,
+                      selectable: true,
+                      onTapLink: (text, href, title) {
+                        if (href != null) {
+                          launchUrl(
+                            Uri.parse(href),
+                            mode: LaunchMode.externalApplication,
+                          );
+                        }
+                      },
+                      styleSheet: MarkdownStyleSheet(
+                        p: TextStyle(
+                          fontSize: settings.fontSize,
+                          fontFamily: fontFamily,
+                        ),
+                      ),
+                    ),
                   ),
                   if (widget.comment.children.isNotEmpty)
                     Padding(
@@ -145,7 +191,6 @@ class _TabNewsCommentTileState extends State<TabNewsCommentTile> {
                       ),
                     ),
                   ),
-                // Children are rendered as siblings in the flattened ListView
               ],
             ),
           ),

@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/feed_source_settings.dart';
+import '../domain/reader_settings.dart';
 import '../domain/relay_settings_repository.dart';
 import '../domain/theme_settings.dart';
 import 'local/app_database.dart';
 import 'local/feed_source_local_repository.dart';
+import 'local/reader_settings_local_repository.dart';
 import 'local/relay_settings_local_repository.dart';
 import 'local/theme_settings_local_repository.dart';
 
@@ -39,4 +41,12 @@ final feedSourceRepositoryProvider = Provider<FeedSourceRepository>(
 
 final feedSourceSettingsProvider = StreamProvider<FeedSourceSettings>(
   (ref) => ref.watch(feedSourceRepositoryProvider).watchSettings(),
+);
+
+final readerSettingsRepositoryProvider = Provider<ReaderSettingsRepository>(
+  (ref) => ReaderSettingsLocalRepository(ref.watch(appDatabaseProvider)),
+);
+
+final readerSettingsProvider = StreamProvider<ReaderSettings>(
+  (ref) => ref.watch(readerSettingsRepositoryProvider).watchReaderSettings(),
 );
