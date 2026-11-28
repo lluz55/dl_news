@@ -72,6 +72,10 @@ roda automaticamente dentro dos scripts de checagem que precisam deles).
 # depois de qualquer scripts/bootstrap-platforms.sh do zero.
 scripts/apply-disguise-branding.sh
 
+# Desliga o backup do Android (adb/nuvem/transferência) — reaplique
+# depois de qualquer scripts/bootstrap-platforms.sh do zero.
+scripts/setup-android-backup.sh
+
 # Assinatura do APK Android: copie app/keystore.properties.example para
 # app/keystore.properties, preencha com um keystore próprio, depois:
 scripts/setup-android-signing.sh
