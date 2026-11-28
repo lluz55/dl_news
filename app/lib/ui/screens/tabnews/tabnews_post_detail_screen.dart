@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../data/providers.dart';
+import '../../../domain/hn/hn_providers.dart';
 import '../../../domain/hn/story_state_controller.dart';
-import '../../../domain/tabnews/post.dart';
+import '../../../domain/reader_settings.dart';
 import '../../../domain/tabnews/comment.dart';
+import '../../../domain/tabnews/post.dart';
 import '../../../domain/tabnews/tabnews_providers.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../widgets/safe_markdown_body.dart';
@@ -43,14 +47,116 @@ class _TabNewsPostDetailScreenState
       ),
     );
     final l10n = AppLocalizations.of(context)!;
+    final storyIdStr = 'tn:${widget.username}/${widget.slug}';
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.postDetailTitle)),
+      appBar: AppBar(
+        title: Text(l10n.postDetailTitle),
+        actions: [
+          _FavoriteButton(storyId: storyIdStr),
+          const _DecreaseFontSizeButton(),
+          const _IncreaseFontSizeButton(),
+          const _MonoFontButton(),
+          const SizedBox(width: 8),
+        ],
+      ),
       body: postAsync.when(
         data: (post) => _PostDetailBody(post: post),
         error: (error, stack) => Center(child: Text(l10n.postLoadError)),
         loading: () => const Center(child: CircularProgressIndicator()),
       ),
+    );
+  }
+}
+
+class _FavoriteButton extends ConsumerWidget {
+  const _FavoriteButton({required this.storyId});
+
+  final String storyId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final isFavorite = ref.watch(favoriteIdsProvider.select(
+      (async) => async.asData?.value.contains(storyId) ?? false,
+    ));
+
+    return IconButton(
+      icon: Icon(isFavorite ? Icons.star : Icons.star_border),
+      tooltip: l10n.postFavoriteTooltip,
+      onPressed: () => ref
+          .read(storyStateControllerProvider)
+          .setFavorite(storyId, favorite: !isFavorite),
+    );
+  }
+}
+
+class _DecreaseFontSizeButton extends ConsumerWidget {
+  const _DecreaseFontSizeButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final settings = ref.watch(readerSettingsProvider).valueOrNull ??
+        ReaderSettings.defaults;
+    final canDecrease = settings.fontSize > ReaderSettings.minFontSize;
+
+    return IconButton(
+      icon: const Icon(Icons.remove),
+      tooltip: l10n.readerDecreaseFontSize,
+      onPressed: canDecrease
+          ? () {
+              final repo = ref.read(readerSettingsRepositoryProvider);
+              repo.setFontSize(settings.fontSize - ReaderSettings.fontSizeStep);
+            }
+          : null,
+    );
+  }
+}
+
+class _IncreaseFontSizeButton extends ConsumerWidget {
+  const _IncreaseFontSizeButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final settings = ref.watch(readerSettingsProvider).valueOrNull ??
+        ReaderSettings.defaults;
+    final canIncrease = settings.fontSize < ReaderSettings.maxFontSize;
+
+    return IconButton(
+      icon: const Icon(Icons.add),
+      tooltip: l10n.readerIncreaseFontSize,
+      onPressed: canIncrease
+          ? () {
+              final repo = ref.read(readerSettingsRepositoryProvider);
+              repo.setFontSize(settings.fontSize + ReaderSettings.fontSizeStep);
+            }
+          : null,
+    );
+  }
+}
+
+class _MonoFontButton extends ConsumerWidget {
+  const _MonoFontButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final settings = ref.watch(readerSettingsProvider).valueOrNull ??
+        ReaderSettings.defaults;
+
+    return IconButton(
+      icon: Icon(
+        Icons.font_download,
+        color:
+            settings.useMonoFont ? Theme.of(context).colorScheme.primary : null,
+      ),
+      tooltip: l10n.readerMonoFontTooltip,
+      onPressed: () {
+        final repo = ref.read(readerSettingsRepositoryProvider);
+        repo.setUseMonoFont(!settings.useMonoFont);
+      },
     );
   }
 }
@@ -68,10 +174,6 @@ class _PostDetailBody extends ConsumerWidget {
       slug: post.slug,
     )));
 
-    // `CustomScrollView` com `SliverList.builder` para os comentários: só os
-    // visíveis são construídos. Antes, a árvore inteira era achatada num
-    // `Column` ansioso dentro de um `ListView` — um post com muitos
-    // comentários construía todos os tiles de uma vez.
     return CustomScrollView(
       slivers: [
         SliverPadding(
@@ -115,7 +217,8 @@ class _PostDetailBody extends ConsumerWidget {
           error: (error, stack) => [
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+                padding:
+                    const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
                 child: Text(l10n.postLoadError),
               ),
             ),
@@ -141,20 +244,29 @@ List<(TabNewsComment, int)> _flattenComments(List<TabNewsComment> roots) {
   return flat;
 }
 
-class _PostHeader extends StatelessWidget {
+class _PostHeader extends ConsumerWidget {
   const _PostHeader({required this.post});
 
   final TabNewsPost post;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final url = post.sourceUrl;
+    final settings = ref.watch(readerSettingsProvider).valueOrNull ??
+        ReaderSettings.defaults;
+    final fontFamily = settings.useMonoFont ? 'monospace' : null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(post.title, style: Theme.of(context).textTheme.headlineSmall),
+        Text(
+          post.title,
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                fontSize: settings.fontSize + 4,
+                fontFamily: fontFamily,
+              ),
+        ),
         const SizedBox(height: 8),
         Text(
           l10n.postSubtitle(
@@ -176,17 +288,29 @@ class _PostHeader extends StatelessWidget {
         ],
         if (post.body != null) ...[
           const SizedBox(height: 12),
-          SafeMarkdownBody(
-            data: post.body!,
-            selectable: true,
-            onTapLink: (text, href, title) {
-              if (href != null) {
-                launchUrl(
-                  Uri.parse(href),
-                  mode: LaunchMode.externalApplication,
-                );
-              }
-            },
+          DefaultTextStyle(
+            style: TextStyle(
+              fontSize: settings.fontSize,
+              fontFamily: fontFamily,
+            ),
+            child: SafeMarkdownBody(
+              data: post.body!,
+              selectable: true,
+              onTapLink: (text, href, title) {
+                if (href != null) {
+                  launchUrl(
+                    Uri.parse(href),
+                    mode: LaunchMode.externalApplication,
+                  );
+                }
+              },
+              styleSheet: MarkdownStyleSheet(
+                p: TextStyle(
+                  fontSize: settings.fontSize,
+                  fontFamily: fontFamily,
+                ),
+              ),
+            ),
           ),
         ],
         const Divider(height: 32),

@@ -24,7 +24,7 @@ class AppDatabase {
   final SqlCrdt crdt;
   final Future<void> Function() _close;
 
-  static const _schemaVersion = 5;
+  static const _schemaVersion = 6;
 
   // `db` é `dynamic` de propósito: o tipo exato do executor passado por
   // `SqliteCrdt.open`/`openInMemory` (`onCreate`) depende da versão
@@ -63,11 +63,13 @@ class AppDatabase {
   /// v2→v3: feed_source (hn/tabnews) + onboarding_completed.
   /// v3→v4: use_true_dark (pure black dark mode).
   /// v4→v5: use_high_contrast (WCAG AAA theme variant).
+  /// v5→v6: reader_font_size + reader_mono_font (preferências de leitura).
   static Future<void> _onUpgrade(dynamic db, int from, int to) async {
     if (from < 2) await _createAppPreferencesTable(db);
     if (from < 3) await _addFeedSourceColumns(db);
     if (from < 4) await _addTrueDarkColumn(db);
     if (from < 5) await _addHighContrastColumn(db);
+    if (from < 6) await _addReaderColumns(db);
   }
 
   static Future<void> _addTrueDarkColumn(dynamic db) async {
@@ -80,6 +82,17 @@ class AppDatabase {
   static Future<void> _addHighContrastColumn(dynamic db) async {
     await db.execute(
       'ALTER TABLE app_preferences ADD COLUMN use_high_contrast '
+      'INTEGER NOT NULL DEFAULT 0',
+    );
+  }
+
+  static Future<void> _addReaderColumns(dynamic db) async {
+    await db.execute(
+      'ALTER TABLE app_preferences ADD COLUMN reader_font_size '
+      'REAL NOT NULL DEFAULT 16.0',
+    );
+    await db.execute(
+      'ALTER TABLE app_preferences ADD COLUMN reader_mono_font '
       'INTEGER NOT NULL DEFAULT 0',
     );
   }
@@ -104,7 +117,9 @@ class AppDatabase {
         use_true_dark INTEGER NOT NULL DEFAULT 0,
         use_high_contrast INTEGER NOT NULL DEFAULT 0,
         feed_source TEXT NOT NULL DEFAULT 'hn',
-        onboarding_completed INTEGER NOT NULL DEFAULT 0
+        onboarding_completed INTEGER NOT NULL DEFAULT 0,
+        reader_font_size REAL NOT NULL DEFAULT 16.0,
+        reader_mono_font INTEGER NOT NULL DEFAULT 0
       )
     ''');
   }

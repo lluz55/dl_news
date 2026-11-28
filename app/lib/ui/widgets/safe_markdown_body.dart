@@ -5,7 +5,8 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 /// nesting at the current parse position. No `^` anchor: `matchAsPrefix`
 /// already anchors to its `start` argument, and `^` only matches index 0 of
 /// the whole string, silently breaking the match at every position beyond it.
-final RegExp _nestingMarker = RegExp(r'(?:>[ \t]?|[-*+][ \t]|\d{1,9}[.)][ \t])');
+final RegExp _nestingMarker =
+    RegExp(r'(?:>[ \t]?|[-*+][ \t]|\d{1,9}[.)][ \t])');
 
 /// The `markdown` package recurses once per nesting level when parsing
 /// blockquotes and lists, with no depth limit (block_syntaxes/blockquote_syntax.dart,
@@ -40,11 +41,13 @@ class SafeMarkdownBody extends StatelessWidget {
     required this.data,
     this.selectable = false,
     this.onTapLink,
+    this.styleSheet,
   });
 
   final String data;
   final bool selectable;
   final MarkdownTapLinkCallback? onTapLink;
+  final MarkdownStyleSheet? styleSheet;
 
   @override
   Widget build(BuildContext context) {
@@ -52,6 +55,7 @@ class SafeMarkdownBody extends StatelessWidget {
       data: sanitizeMarkdownNesting(data),
       selectable: selectable,
       onTapLink: onTapLink,
+      styleSheet: styleSheet,
     );
   }
 }
