@@ -7,20 +7,10 @@ import '../../domain/hn/hn_providers.dart';
 import '../../domain/hn/story.dart';
 import '../../domain/hn/story_state_controller.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../../ui/theme/app_category_colors.dart';
 import '../../ui/theme/app_spacing.dart';
 import '../widgets/safe_markdown_body.dart';
 import 'hn/strip_html.dart';
-
-/// Paleta de cores para as barras de profundidade dos comentários —
-/// cicla por 6 cores distintas.
-const _depthColors = <Color>[
-  Color(0xFF4CAF50),
-  Color(0xFF2196F3),
-  Color(0xFFFF9800),
-  Color(0xFF9C27B0),
-  Color(0xFFE91E63),
-  Color(0xFF00BCD4),
-];
 
 class StoryDetailScreen extends ConsumerStatefulWidget {
   const StoryDetailScreen({super.key, required this.storyId});
@@ -229,6 +219,7 @@ class _MetaBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final hn = context.categoryColors.hn;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -241,7 +232,8 @@ class _MetaBar extends StatelessWidget {
             _Chip(
                 icon: Icons.arrow_upward,
                 label: '$score',
-                color: theme.colorScheme.primaryContainer),
+                color: hn.soft,
+                foreground: hn.onSoft),
             _Chip(
                 icon: Icons.person_outline,
                 label: author,
@@ -275,27 +267,40 @@ class _MetaBar extends StatelessWidget {
 }
 
 class _Chip extends StatelessWidget {
-  const _Chip({required this.icon, required this.label, required this.color});
+  const _Chip({
+    required this.icon,
+    required this.label,
+    required this.color,
+    this.foreground,
+  });
 
   final IconData icon;
   final String label;
   final Color color;
+  final Color? foreground;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final fg = foreground ?? theme.colorScheme.onSurfaceVariant;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 12, color: theme.colorScheme.onSurfaceVariant),
-          const SizedBox(width: 4),
-          Text(label, style: theme.textTheme.labelSmall),
+          Icon(icon, size: 13, color: fg),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: fg,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ],
       ),
     );
@@ -474,7 +479,8 @@ class _CommentBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = _depthColors[depth % _depthColors.length];
+    final depthColors = context.categoryColors.depthColors;
+    final color = depthColors[depth % depthColors.length];
 
     return Padding(
       padding: EdgeInsets.only(left: depth * 16.0, top: 8),

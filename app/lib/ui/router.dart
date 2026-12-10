@@ -10,6 +10,18 @@ import 'screens/favorites_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/relays/relays_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/ai/ai_settings_screen.dart';
+import 'screens/ai/digest_screen.dart';
+import 'screens/collections/collections_ui.dart';
+import 'screens/feeds/feeds_screen.dart';
+import 'screens/offline/offline_screen.dart';
+import 'screens/rules/rules_screen.dart';
+import 'screens/stats/stats_screen.dart';
+import 'screens/tts/tts_settings_screen.dart';
+import 'widgets/read_tracking_scope.dart';
+import '../domain/search/search_hit.dart';
+import 'screens/rss/rss_article_screen.dart';
+import 'screens/search/search_screen.dart';
 import 'screens/stories_screen.dart';
 import 'screens/story_detail_screen.dart';
 import 'screens/tabnews/tabnews_post_detail_screen.dart';
@@ -71,16 +83,39 @@ final appRouter = GoRouter(
               builder: (context, state) => const StoriesScreen(),
               routes: [
                 GoRoute(
+                  path: 'rss',
+                  builder: (context, state) => RssArticleScreen(
+                    articleId: state.uri.queryParameters['id'] ?? '',
+                  ),
+                ),
+                GoRoute(
+                  path: 'search',
+                  builder: (context, state) => SearchScreen(
+                    initialQuery: state.uri.queryParameters['q'] ?? '',
+                  ),
+                ),
+                GoRoute(
                   path: ':id',
-                  builder: (context, state) => StoryDetailScreen(
-                    storyId: int.parse(state.pathParameters['id']!),
+                  builder: (context, state) => ReadTrackingScope(
+                    source: SearchSource.hn,
+                    itemId: state.pathParameters['id']!,
+                    label: 'Hacker News',
+                    child: StoryDetailScreen(
+                      storyId: int.parse(state.pathParameters['id']!),
+                    ),
                   ),
                 ),
                 GoRoute(
                   path: 'tabnews/:username/:slug',
-                  builder: (context, state) => TabNewsPostDetailScreen(
-                    username: state.pathParameters['username']!,
-                    slug: state.pathParameters['slug']!,
+                  builder: (context, state) => ReadTrackingScope(
+                    source: SearchSource.tabnews,
+                    itemId:
+                        '${state.pathParameters['username']}/${state.pathParameters['slug']}',
+                    label: 'TabNews',
+                    child: TabNewsPostDetailScreen(
+                      username: state.pathParameters['username']!,
+                      slug: state.pathParameters['slug']!,
+                    ),
                   ),
                 ),
               ],
@@ -101,6 +136,38 @@ final appRouter = GoRouter(
               path: '/settings',
               builder: (context, state) => const SettingsScreen(),
               routes: [
+                GoRoute(
+                  path: 'tts',
+                  builder: (context, state) => const TtsSettingsScreen(),
+                ),
+                GoRoute(
+                  path: 'feeds',
+                  builder: (context, state) => const FeedsScreen(),
+                ),
+                GoRoute(
+                  path: 'offline',
+                  builder: (context, state) => const OfflineScreen(),
+                ),
+                GoRoute(
+                  path: 'ai',
+                  builder: (context, state) => const AiSettingsScreen(),
+                ),
+                GoRoute(
+                  path: 'digests',
+                  builder: (context, state) => const DigestScreen(),
+                ),
+                GoRoute(
+                  path: 'collections',
+                  builder: (context, state) => const CollectionsScreen(),
+                ),
+                GoRoute(
+                  path: 'stats',
+                  builder: (context, state) => const StatsScreen(),
+                ),
+                GoRoute(
+                  path: 'rules',
+                  builder: (context, state) => const RulesScreen(),
+                ),
                 GoRoute(
                   path: 'relays',
                   builder: (context, state) => const RelaysScreen(),

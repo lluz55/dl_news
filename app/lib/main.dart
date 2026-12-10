@@ -6,6 +6,10 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'domain/rss/rss_providers.dart';
+import 'domain/post_aggregation.dart';
+import 'domain/search/search_providers.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import 'crash_logging.dart';
 import 'crypto/dev_config.dart';
@@ -19,7 +23,9 @@ import 'crypto/secret_trigger/vault_inactivity_guard.dart';
 import 'crypto/secret_trigger/vault_key_derivation.dart';
 import 'crypto/secret_trigger/vault_unlock_controller.dart';
 import 'data/local/app_database.dart';
+import 'data/tts/linux_audio_backend.dart';
 import 'data/local/hidden/hidden_database.dart';
+import 'data/local/local_index_database.dart';
 import 'data/local/hidden/panic_canary.dart';
 import 'data/local/hidden/panic_wipe.dart';
 import 'data/providers.dart';
@@ -32,6 +38,7 @@ import 'l10n/gen/app_localizations.dart';
 import 'ui/nav/esc_pop_handler.dart';
 import 'ui/onboarding_notifier.dart';
 import 'ui/router.dart';
+import 'ui/share_binding.dart';
 import 'ui/screens/hidden/conversations_screen.dart';
 import 'ui/theme/app_theme.dart';
 
@@ -43,6 +50,12 @@ void main() {
   // Flutter reclama de "Zone mismatch"), por isso ficam dentro do callback.
   runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
+    initLinuxAudioBackend(); // só atua no Linux (just_audio_media_kit/libmpv)
+
+    // Fontes Sora/Inter embutidas em assets/fonts/ (redesign 2026-09):
+    // sem isto o google_fonts baixaria as fontes em runtime — o app é
+    // offline-first e não faz tráfego fora dos relays (SPEC §10).
+    GoogleFonts.config.allowRuntimeFetching = false;
 
     // Erros de build/layout do Flutter: mantém o comportamento padrão
     // (tela de erro em debug) e também registra.
@@ -59,6 +72,7 @@ void main() {
     };
 
     final database = await AppDatabase.open();
+    final localIndex = await LocalIndexDatabase.open();
 
     final devConfig = await DevConfig.load();
 
@@ -77,6 +91,7 @@ void main() {
       ProviderScope(
         overrides: [
           appDatabaseProvider.overrideWithValue(database),
+          localIndexDatabaseProvider.overrideWithValue(localIndex),
           if (devConfig != null)
             sync_providers.devConfigProvider.overrideWithValue(devConfig),
         ],
@@ -107,6 +122,7 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
   late final VaultKeyDerivation _vaultKeyDerivation;
   KeyboardSequenceDetector? _keyboardDetector;
   EscPopHandler? _escPopHandler;
+  ShareBinding? _share;
   VaultUnlockController<LogicalKeyboardKey>? _keyboardUnlockController;
 
   bool get _isKeyboardMode => kIsWeb || !Platform.isAndroid;
@@ -129,11 +145,18 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     }
 
     _escPopHandler = EscPopHandler()..attach();
+
+    // Agregação RSS agendada (manhã/noite) enquanto o app está aberto.
+    ref.read(rssSchedulerProvider);
+    ref.read(searchBackfillProvider);
+    ref.read(postAggregationProvider);
+    _share = ShareBinding(ref)..start();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _share?.dispose();
     _keyboardDetector?.detach();
     _escPopHandler?.detach();
     _keyboardUnlockController?.dispose();
@@ -143,6 +166,9 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.read(rssSchedulerProvider).checkNow();
+    }
     if (isGenuinelyBackgrounded(state)) {
       final settings = ref.watch(vaultLockSettingsProvider).asData?.value;
       if (settings?.aggressiveLock ??
@@ -154,20 +180,16 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
 
   Future<void> _handleUnlockAttempt(VaultUnlockAttempt attempt) async {
     final isLocked = ref.read(hiddenVaultStateProvider) is HiddenVaultLocked;
+    if (!isLocked) return;
 
     final hiddenDatabase = await HiddenDatabase.tryOpen(
       cipherKey: attempt.revealKey,
     );
     if (hiddenDatabase != null) {
-      if (isLocked) {
-        final keys = await _keyManager.loadOrCreate();
-        await ref
-            .read(hiddenVaultStateProvider.notifier)
-            .unlock(database: hiddenDatabase, keys: keys);
-      } else {
-        await hiddenDatabase.close();
-        await ref.read(hiddenVaultStateProvider.notifier).lock();
-      }
+      final keys = await _keyManager.loadOrCreate();
+      await ref
+          .read(hiddenVaultStateProvider.notifier)
+          .unlock(database: hiddenDatabase, keys: keys);
       return;
     }
 

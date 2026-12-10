@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/local/story_state_local_repository.dart';
 import '../../data/providers.dart';
 import '../../data/remote/hn_api_client.dart';
+import '../search/search_hit.dart';
+import '../search/search_providers.dart';
 import 'comment.dart';
 import 'story.dart';
 import 'story_state_repository.dart';
@@ -32,7 +36,19 @@ final storyProvider = FutureProvider.family<Story, int>((ref, id) async {
   if (json == null) {
     throw HnApiException('story $id não existe (mais)');
   }
-  return Story.fromJson(json);
+  final story = Story.fromJson(json);
+  unawaited(ref.read(searchIndexerProvider).index([
+    SearchDoc(
+      source: SearchSource.hn,
+      itemId: '${story.id}',
+      title: story.title,
+      body: [story.urlHost, story.by].whereType<String>().join(' '),
+      url: story.url,
+      publishedAt: story.time,
+      label: 'Hacker News',
+    ),
+  ]));
+  return story;
 });
 
 final commentProvider = FutureProvider.family<Comment, int>((ref, id) async {

@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:dl_news/data/local/app_database.dart';
 import 'package:dl_news/data/providers.dart';
+import 'package:dl_news/domain/rss/rss_providers.dart';
 import 'package:dl_news/data/remote/hn_api_client.dart';
 import 'package:dl_news/domain/feed_source_settings.dart';
 import 'package:dl_news/domain/hn/hn_providers.dart';
@@ -50,6 +51,9 @@ void main() {
           feedSourceSettingsProvider.overrideWith(
             (ref) => Stream.value(FeedSourceSettings.defaults),
           ),
+          // O agendador RSS arma um Timer real (próximo horário) — deixa o
+          // teste com "Timer pendente"; aqui só a shell de navegação importa.
+          rssScheduleProvider.overrideWith((ref) => const Stream.empty()),
         ],
         child: const App(),
       ),

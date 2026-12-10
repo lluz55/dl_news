@@ -12,6 +12,12 @@ import '../../data/local/hidden/vault_provisioning.dart';
 import '../../data/providers.dart';
 import '../../domain/chat/hidden_vault_state.dart';
 import '../../domain/feed_source_settings.dart';
+import '../../domain/rss/rss_category.dart';
+import '../../domain/rss/rss_providers.dart';
+import '../../domain/rss/rss_schedule.dart';
+import '../../domain/rss/rss_settings.dart';
+import '../../domain/rss/user_feed_providers.dart';
+import '../../domain/rules/rules_providers.dart';
 import '../../domain/theme_settings.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../onboarding_notifier.dart';
@@ -21,6 +27,7 @@ import '../theme/components/app_switch.dart';
 import '../theme/components/app_radio_group.dart';
 import '../theme/components/app_text_field.dart';
 import 'hidden/vault_setup_screen.dart';
+import 'rss/rss_item_tile.dart';
 import 'settings/settings_card.dart';
 import 'settings/settings_sheet.dart';
 
@@ -58,6 +65,9 @@ class SettingsScreen extends ConsumerWidget {
                       _RelaysCard(),
                       if (!kIsWeb) _IdentityCard(),
                       _FeedSourceCard(),
+                      _RssCategoriesCard(),
+                      _RssScheduleCard(),
+                      ..._featureCards(),
                       _AdvancedCard(),
                     ]),
                   ),
@@ -85,6 +95,14 @@ class SettingsScreen extends ConsumerWidget {
               SizedBox(height: spacing.md),
               _FeedSourceCard(),
               SizedBox(height: spacing.md),
+              _RssCategoriesCard(),
+              SizedBox(height: spacing.md),
+              _RssScheduleCard(),
+              SizedBox(height: spacing.md),
+              for (final card in _featureCards()) ...[
+                card,
+                SizedBox(height: spacing.md),
+              ],
               _AdvancedCard(),
               SizedBox(height: spacing.lg),
               _ResetSection(),
@@ -172,14 +190,115 @@ class _FeedSourceCard extends ConsumerWidget {
     final settings = ref.watch(feedSourceSettingsProvider).valueOrNull ??
         FeedSourceSettings.defaults;
 
-    final subtitle =
-        settings.feedSource == FeedSource.hn ? 'Hacker News' : l10n.navTabNews;
+    final subtitle = switch (settings.feedSource) {
+      FeedSource.hn => 'Hacker News',
+      FeedSource.tabnews => l10n.navTabNews,
+      FeedSource.rss => l10n.navRss,
+    };
 
     return SettingsCard(
       icon: const Icon(Icons.source_outlined),
       title: l10n.settingsFeedSourceTitle,
       subtitle: subtitle,
       onTap: () => _showFeedSourceSheet(context, ref),
+    );
+  }
+}
+
+/// Card de categorias do feed RSS: abre sheet com checkbox por categoria
+/// (o que fica ligado controla chips da aba RSS e feeds buscados).
+class _RssCategoriesCard extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final settings =
+        ref.watch(rssSettingsProvider).valueOrNull ?? RssSettings.defaults;
+
+    return SettingsCard(
+      icon: const Icon(Icons.rss_feed),
+      title: l10n.settingsRssCategoriesTitle,
+      subtitle: l10n.settingsRssCategoriesSubtitle(
+        settings.enabledCategories.length,
+        RssCategory.values.length,
+      ),
+      onTap: () => _showRssCategoriesSheet(context, ref),
+    );
+  }
+}
+
+class _RssScheduleCard extends ConsumerWidget {
+  String _fmt(BuildContext context, int minutes) =>
+      TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60).format(context);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final schedule =
+        ref.watch(rssScheduleProvider).valueOrNull ?? RssSchedule.defaults;
+    return SettingsCard(
+      icon: const Icon(Icons.schedule),
+      title: l10n.settingsRssScheduleTitle,
+      subtitle: l10n.settingsRssScheduleSubtitle(
+        _fmt(context, schedule.morningMinutes),
+        _fmt(context, schedule.eveningMinutes),
+      ),
+      onTap: () => showSettingsSheet(
+        context: context,
+        title: Text(l10n.settingsRssScheduleTitle),
+        child: const _RssScheduleSheetContent(),
+      ),
+    );
+  }
+}
+
+class _RssScheduleSheetContent extends ConsumerWidget {
+  const _RssScheduleSheetContent();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final spacing = context.spacing;
+    final schedule =
+        ref.watch(rssScheduleProvider).valueOrNull ?? RssSchedule.defaults;
+    final repo = ref.read(rssScheduleRepositoryProvider);
+
+    Future<void> pick(int current, Future<void> Function(int) save) async {
+      final picked = await showTimePicker(
+        context: context,
+        initialTime: TimeOfDay(hour: current ~/ 60, minute: current % 60),
+      );
+      if (picked != null) await save(picked.hour * 60 + picked.minute);
+    }
+
+    Widget row(String label, IconData icon, int minutes,
+            Future<void> Function(int) save) =>
+        ListTile(
+          leading: Icon(icon),
+          title: Text(label),
+          trailing: Text(
+            TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60)
+                .format(context),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          onTap: () => pick(minutes, save),
+        );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        row(l10n.settingsRssScheduleMorning, Icons.wb_sunny_outlined,
+            schedule.morningMinutes, repo.setMorningMinutes),
+        row(l10n.settingsRssScheduleEvening, Icons.nights_stay_outlined,
+            schedule.eveningMinutes, repo.setEveningMinutes),
+        Padding(
+          padding: EdgeInsets.all(spacing.md),
+          child: Text(
+            l10n.settingsRssScheduleHint,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -662,6 +781,72 @@ class _FeedSourceSheetContent extends ConsumerWidget {
           label: l10n.navTabNews,
           icon: Icons.forum_outlined,
         ),
+        AppRadioOption(
+          value: FeedSource.rss,
+          label: l10n.navRss,
+          icon: Icons.rss_feed,
+        ),
+      ],
+    );
+  }
+}
+
+// ─── RSS categories sheet ─────────────────────────────────────────────────────
+
+void _showRssCategoriesSheet(BuildContext context, WidgetRef ref) {
+  final l10n = AppLocalizations.of(context)!;
+
+  showSettingsSheet(
+    context: context,
+    title: Text(l10n.settingsRssCategoriesTitle),
+    child: _RssCategoriesSheetContent(),
+  );
+}
+
+class _RssCategoriesSheetContent extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final spacing = context.spacing;
+    final settings =
+        ref.watch(rssSettingsProvider).valueOrNull ?? RssSettings.defaults;
+    final repo = ref.read(rssSettingsRepositoryProvider);
+
+    void toggle(RssCategory category, bool enabled) {
+      final next = List<RssCategory>.from(settings.enabledCategories);
+      if (enabled) {
+        if (!next.contains(category)) next.add(category);
+      } else {
+        next.remove(category);
+      }
+      // Ordem canônica do enum — evita que a ordem de clique vaze no JSON
+      // persistido e sincronizado.
+      next.sort((a, b) => a.index.compareTo(b.index));
+      repo.setEnabledCategories(next);
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final category in RssCategory.values)
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: spacing.xs),
+            child: CheckboxListTile(
+              value: settings.isEnabled(category),
+              onChanged: (v) => toggle(category, v ?? false),
+              controlAffinity: ListTileControlAffinity.leading,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(spacing.radius),
+              ),
+              title: Row(
+                children: [
+                  Icon(rssCategoryIcon(category), size: 20),
+                  SizedBox(width: spacing.sm),
+                  Expanded(child: Text(rssCategoryLabel(category, l10n))),
+                ],
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -721,6 +906,141 @@ class _AdvancedSheetContent extends ConsumerWidget {
 
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (context) => const VaultSetupScreen()),
+    );
+  }
+}
+
+/// Atalhos para as telas das features do agregador (roadmap-aggregator.md).
+/// Cada feature nova acrescenta seu cartão aqui.
+List<Widget> _featureCards() => [
+      const _FeedsCard(),
+      const _RulesCard(),
+      const _OfflineCard(),
+      const _AiCard(),
+      const _DigestCard(),
+      const _TtsCard(),
+      const _CollectionsCard(),
+      const _StatsCard(),
+    ];
+
+class _FeedsCard extends ConsumerWidget {
+  const _FeedsCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final count = ref.watch(userFeedsProvider).valueOrNull?.length ?? 0;
+    return SettingsCard(
+      icon: const Icon(Icons.rss_feed),
+      title: l10n.settingsFeedsTitle,
+      subtitle: l10n.settingsFeedsSubtitle(count),
+      onTap: () => context.push('/settings/feeds'),
+    );
+  }
+}
+
+class _OfflineCard extends StatelessWidget {
+  const _OfflineCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return SettingsCard(
+      icon: const Icon(Icons.download_for_offline_outlined),
+      title: l10n.settingsOfflineTitle,
+      subtitle: l10n.settingsOfflineSubtitle,
+      onTap: () => context.push('/settings/offline'),
+    );
+  }
+}
+
+class _AiCard extends StatelessWidget {
+  const _AiCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return SettingsCard(
+      icon: const Icon(Icons.auto_awesome_outlined),
+      title: l10n.settingsAiTitle,
+      subtitle: l10n.settingsAiSubtitle,
+      onTap: () => context.push('/settings/ai'),
+    );
+  }
+}
+
+class _DigestCard extends StatelessWidget {
+  const _DigestCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return SettingsCard(
+      icon: const Icon(Icons.summarize_outlined),
+      title: l10n.digestTitle,
+      subtitle: l10n.digestSubtitle,
+      onTap: () => context.push('/settings/digests'),
+    );
+  }
+}
+
+class _CollectionsCard extends StatelessWidget {
+  const _CollectionsCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return SettingsCard(
+      icon: const Icon(Icons.collections_bookmark_outlined),
+      title: l10n.collectionsTitle,
+      subtitle: l10n.collectionsSubtitle,
+      onTap: () => context.push('/settings/collections'),
+    );
+  }
+}
+
+class _TtsCard extends StatelessWidget {
+  const _TtsCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return SettingsCard(
+      icon: const Icon(Icons.record_voice_over_outlined),
+      title: l10n.settingsTtsTitle,
+      subtitle: l10n.settingsTtsSubtitle,
+      onTap: () => context.push('/settings/tts'),
+    );
+  }
+}
+
+class _StatsCard extends StatelessWidget {
+  const _StatsCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return SettingsCard(
+      icon: const Icon(Icons.insights_outlined),
+      title: l10n.settingsStatsTitle,
+      subtitle: l10n.settingsStatsSubtitle,
+      onTap: () => context.push('/settings/stats'),
+    );
+  }
+}
+
+class _RulesCard extends ConsumerWidget {
+  const _RulesCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final count = ref.watch(feedRulesProvider).valueOrNull?.length ?? 0;
+    return SettingsCard(
+      icon: const Icon(Icons.filter_alt_outlined),
+      title: l10n.settingsRulesTitle,
+      subtitle: l10n.settingsRulesSubtitle(count),
+      onTap: () => context.push('/settings/rules'),
     );
   }
 }

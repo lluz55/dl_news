@@ -11,6 +11,7 @@ import '../../../domain/tabnews/comment.dart';
 import '../../../domain/tabnews/post.dart';
 import '../../../domain/tabnews/tabnews_providers.dart';
 import '../../../l10n/gen/app_localizations.dart';
+import '../../theme/app_category_colors.dart';
 import '../../widgets/safe_markdown_body.dart';
 import 'tabnews_comment_tile.dart';
 
@@ -257,6 +258,8 @@ class _PostHeader extends ConsumerWidget {
         ReaderSettings.defaults;
     final fontFamily = settings.useMonoFont ? 'monospace' : null;
 
+    final tabnewsColor = context.categoryColors.tabnews;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -267,15 +270,45 @@ class _PostHeader extends ConsumerWidget {
                 fontFamily: fontFamily,
               ),
         ),
-        const SizedBox(height: 8),
-        Text(
-          l10n.postSubtitle(
-            post.tabcoins,
-            post.ownerUsername,
-            _absoluteTime(post.publishedAt),
-            post.childrenDeepCount,
-          ),
-          style: Theme.of(context).textTheme.bodySmall,
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: tabnewsColor.soft,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: tabnewsColor.color.withAlpha(80)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.monetization_on_outlined,
+                      size: 13, color: tabnewsColor.onSoft),
+                  const SizedBox(width: 4),
+                  Text(
+                    '${post.tabcoins}',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: tabnewsColor.onSoft,
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              l10n.postSubtitle(
+                post.tabcoins,
+                post.ownerUsername,
+                _absoluteTime(post.publishedAt),
+                post.childrenDeepCount,
+              ),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
         ),
         if (url != null) ...[
           const SizedBox(height: 12),

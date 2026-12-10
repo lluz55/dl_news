@@ -342,6 +342,9 @@ class _AdaptiveScaffoldState extends ConsumerState<AdaptiveScaffold> {
 
   Future<void> _onTapSequence(List<int> sequence) async {
     _stopListening();
+    final isLocked = ref.read(hiddenVaultStateProvider) is HiddenVaultLocked;
+    if (!isLocked) return;
+
     final derivation = VaultKeyDerivation();
     final material = encodePatternSequence(sequence).toList();
 
@@ -355,18 +358,11 @@ class _AdaptiveScaffoldState extends ConsumerState<AdaptiveScaffold> {
 
       final db = await HiddenDatabase.tryOpen(cipherKey: revealKey);
       if (db != null) {
-        final isLocked =
-            ref.read(hiddenVaultStateProvider) is HiddenVaultLocked;
-        if (isLocked) {
-          final keyManager = KeyManager();
-          final keys = await keyManager.loadOrCreate();
-          await ref
-              .read(hiddenVaultStateProvider.notifier)
-              .unlock(database: db, keys: keys);
-        } else {
-          await db.close();
-          await ref.read(hiddenVaultStateProvider.notifier).lock();
-        }
+        final keyManager = KeyManager();
+        final keys = await keyManager.loadOrCreate();
+        await ref
+            .read(hiddenVaultStateProvider.notifier)
+            .unlock(database: db, keys: keys);
         return;
       }
 

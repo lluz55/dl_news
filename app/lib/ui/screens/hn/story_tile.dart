@@ -7,12 +7,21 @@ import '../../../domain/hn/hn_providers.dart';
 import '../../../domain/hn/story.dart';
 import '../../../domain/hn/story_state_controller.dart';
 import '../../../l10n/gen/app_localizations.dart';
+import '../../../domain/search/search_hit.dart';
+import '../../widgets/rule_highlight.dart';
+import '../../widgets/duplicate_badge.dart';
+import '../collections/collections_ui.dart';
+import '../../theme/app_category_colors.dart';
 import '../../theme/app_spacing.dart';
 
 class StoryTile extends ConsumerWidget {
-  const StoryTile({super.key, required this.storyId});
+  const StoryTile({super.key, required this.storyId, this.rank});
 
   final int storyId;
+
+  /// Posição no ranking do feed (1-based). Quando fornecido, os 3 primeiros
+  /// ganham destaque cromático próprio (ver [_RankBadge]).
+  final int? rank;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -20,7 +29,7 @@ class StoryTile extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
 
     return storyAsync.when(
-      data: (story) => _StoryTileContent(story: story),
+      data: (story) => _StoryTileContent(story: story, rank: rank),
       loading: () => const _FeedCardSkeleton(),
       error: (error, stack) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -36,9 +45,10 @@ class StoryTile extends ConsumerWidget {
 }
 
 class _StoryTileContent extends ConsumerWidget {
-  const _StoryTileContent({required this.story});
+  const _StoryTileContent({required this.story, this.rank});
 
   final Story story;
+  final int? rank;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -52,6 +62,14 @@ class _StoryTileContent extends ConsumerWidget {
       (async) => async.asData?.value.contains(storyIdStr) ?? false,
     ));
 
+    final verdict = watchRuleVerdict(
+      ref,
+      SearchSource.hn,
+      story.title,
+      score: story.score,
+    );
+    if (verdict.muted) return const SizedBox.shrink();
+
     final theme = Theme.of(context);
     final bgColor = isRead
         ? theme.colorScheme.surfaceContainerLow
@@ -62,8 +80,16 @@ class _StoryTileContent extends ConsumerWidget {
       child: Card(
         key: ValueKey(story.id),
         color: bgColor,
+        shape: ruleHighlightShape(context, verdict.highlighted),
         child: InkWell(
           borderRadius: BorderRadius.circular(spacing.radiusLarge),
+          onLongPress: () => showAddToCollectionSheet(
+            context,
+            source: SearchSource.hn,
+            itemId: storyIdStr,
+            title: story.title,
+            url: story.url,
+          ),
           onTap: () {
             ref.read(storyStateControllerProvider).markRead(storyIdStr);
             context.go('/stories/${story.id}');
@@ -73,7 +99,7 @@ class _StoryTileContent extends ConsumerWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _ScoreBadge(score: story.score),
+                _ScoreBadge(score: story.score, rank: rank),
                 SizedBox(width: spacing.md),
                 Expanded(
                   child: Column(
@@ -117,6 +143,8 @@ class _StoryTileContent extends ConsumerWidget {
                         time: _relativeTime(story.time, l10n),
                         comments: story.descendants,
                       ),
+                      DuplicateBadge(
+                          source: SearchSource.hn, itemId: storyIdStr),
                     ],
                   ),
                 ),
@@ -141,32 +169,61 @@ class _StoryTileContent extends ConsumerWidget {
   }
 }
 
+/// Badge de score da HN: pílula na cor da fonte (laranja, via
+/// `context.categoryColors.hn`) com o score em destaque. Nos 3 primeiros
+/// colocados do ranking, vira medalha (ouro/prata/bronze OKLCH) com o número
+/// da posição — reforça a "campeonato" do feed sem poluir a lista.
 class _ScoreBadge extends StatelessWidget {
-  const _ScoreBadge({required this.score});
+  const _ScoreBadge({required this.score, this.rank});
 
   final int score;
+  final int? rank;
+
+  static const _medals = {
+    1: Color(0xFFF5B301),
+    2: Color(0xFF9AA5B1),
+    3: Color(0xFFC97B3D),
+  };
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final category = context.categoryColors.hn;
+    final medal = rank != null && rank! <= 3 ? _medals[rank] : null;
+    final bg = medal ?? category.soft;
+    final fg = medal != null ? Colors.white : category.onSoft;
+
     return Container(
-      width: 48,
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      width: 52,
+      padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
-        color: theme.colorScheme.primaryContainer,
-        borderRadius: BorderRadius.circular(8),
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+        border: medal != null
+            ? Border.all(color: category.color.withAlpha(90), width: 1.5)
+            : null,
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.arrow_upward,
-              size: 14, color: theme.colorScheme.onPrimaryContainer),
+          Icon(Icons.arrow_upward, size: 14, color: fg),
+          const SizedBox(height: 2),
           Text(
             _formatScore(score),
-            style: theme.textTheme.labelSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: theme.colorScheme.onPrimaryContainer,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: fg,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
+          if (medal != null)
+            Text(
+              '#$rank',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    color: fg.withAlpha(200),
+                  ),
+            ),
         ],
       ),
     );

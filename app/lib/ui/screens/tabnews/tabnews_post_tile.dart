@@ -7,6 +7,11 @@ import '../../../domain/hn/hn_providers.dart';
 import '../../../domain/hn/story_state_controller.dart';
 import '../../../domain/tabnews/post.dart';
 import '../../../l10n/gen/app_localizations.dart';
+import '../../../domain/search/search_hit.dart';
+import '../../widgets/rule_highlight.dart';
+import '../../widgets/duplicate_badge.dart';
+import '../collections/collections_ui.dart';
+import '../../theme/app_category_colors.dart';
 import '../../theme/app_spacing.dart';
 
 class TabNewsPostTile extends ConsumerWidget {
@@ -26,6 +31,13 @@ class TabNewsPostTile extends ConsumerWidget {
       (async) => async.asData?.value.contains(storyIdStr) ?? false,
     ));
 
+    final verdict = watchRuleVerdict(
+      ref,
+      SearchSource.tabnews,
+      post.title,
+      score: post.tabcoins,
+    );
+
     final theme = Theme.of(context);
     final bgColor = isRead
         ? theme.colorScheme.surfaceContainerLow
@@ -36,8 +48,16 @@ class TabNewsPostTile extends ConsumerWidget {
       child: Card(
         key: ValueKey(post.id),
         color: bgColor,
+        shape: ruleHighlightShape(context, verdict.highlighted),
         child: InkWell(
           borderRadius: BorderRadius.circular(spacing.radiusLarge),
+          onLongPress: () => showAddToCollectionSheet(
+            context,
+            source: SearchSource.tabnews,
+            itemId: '${post.ownerUsername}/${post.slug}',
+            title: post.title,
+            url: post.sourceUrl,
+          ),
           onTap: () {
             ref.read(storyStateControllerProvider).markRead(storyIdStr);
             context.go('/stories/tabnews/${post.ownerUsername}/${post.slug}');
@@ -91,6 +111,10 @@ class TabNewsPostTile extends ConsumerWidget {
                         time: _relativeTime(post.publishedAt, l10n),
                         comments: post.childrenDeepCount,
                       ),
+                      DuplicateBadge(
+                        source: SearchSource.tabnews,
+                        itemId: '${post.ownerUsername}/${post.slug}',
+                      ),
                     ],
                   ),
                 ),
@@ -115,6 +139,9 @@ class TabNewsPostTile extends ConsumerWidget {
   }
 }
 
+/// Badge de tabcoins do TabNews: pílula na cor da fonte (verde, via
+/// `context.categoryColors.tabnews`) — distingue a aba vizinha da HN à
+/// primeira vista.
 class _TabNewsScoreBadge extends StatelessWidget {
   const _TabNewsScoreBadge({required this.tabcoins});
 
@@ -122,23 +149,27 @@ class _TabNewsScoreBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final category = context.categoryColors.tabnews;
     return Container(
-      width: 48,
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      width: 52,
+      padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
-        color: theme.colorScheme.tertiaryContainer,
-        borderRadius: BorderRadius.circular(8),
+        color: category.soft,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: category.color.withAlpha(70), width: 1),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.monetization_on_outlined,
-              size: 14, color: theme.colorScheme.onTertiaryContainer),
+              size: 14, color: category.onSoft),
+          const SizedBox(height: 2),
           Text(
             _formatScore(tabcoins),
-            style: theme.textTheme.labelSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: theme.colorScheme.onTertiaryContainer,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: category.onSoft,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],

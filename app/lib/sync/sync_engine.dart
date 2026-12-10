@@ -60,7 +60,9 @@ class SyncEngine {
     // pulada.
     final upTo = _database.crdt.canonicalTime;
     final changeset = await _database.changeset(modifiedAfter: _pushWatermark);
-    if (changeset.isEmpty) return;
+    // `getChangeset` devolve uma entrada por tabela (mesmo vazia): só há o que
+    // publicar se alguma tabela tem linhas.
+    if (changeset.values.every((rows) => rows.isEmpty)) return;
 
     final proto.Changeset changesetProto = changesetToProto(
       changeset,
@@ -182,21 +184,21 @@ class SyncEngine {
         .where((result) => result.$2)
         .map((result) => result.$1)
         .asyncMap((event) async {
-          // Resiliência: um único changeset malformado (mas assinado) não
-          // pode derrubar a stream inteira nem escapar como erro não tratado
-          // (o `.listen` consumidor não tem onError) — descarta e registra,
-          // segue vivo para os próximos eventos.
-          try {
-            await _decryptAndMergeChangeset(
-              event,
-              secretKeyHex: secretKeyHex,
-              publicKeyHex: publicKeyHex,
-            );
-          } on Object catch (e, st) {
-            developer.log('changeset descartado',
-                name: 'sync', error: e, stackTrace: st);
-          }
-        });
+      // Resiliência: um único changeset malformado (mas assinado) não
+      // pode derrubar a stream inteira nem escapar como erro não tratado
+      // (o `.listen` consumidor não tem onError) — descarta e registra,
+      // segue vivo para os próximos eventos.
+      try {
+        await _decryptAndMergeChangeset(
+          event,
+          secretKeyHex: secretKeyHex,
+          publicKeyHex: publicKeyHex,
+        );
+      } on Object catch (e, st) {
+        developer.log('changeset descartado',
+            name: 'sync', error: e, stackTrace: st);
+      }
+    });
   }
 
   Future<void> _decryptAndMergeChangeset(

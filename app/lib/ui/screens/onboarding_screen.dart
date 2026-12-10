@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../data/providers.dart';
 import '../../domain/feed_source_settings.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../../ui/theme/app_category_colors.dart';
 import '../../ui/theme/components/app_radio_group.dart';
 import '../onboarding_notifier.dart';
 
@@ -70,6 +71,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       icon: Icons.terminal_outlined,
                       title: 'Hacker News',
                       subtitle: l10n.onboardingHNSubtitle,
+                      color: context.categoryColors.hn,
                       selected: _selected == FeedSource.hn,
                       onTap: () => setState(() => _selected = FeedSource.hn),
                     ),
@@ -78,6 +80,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       icon: Icons.forum_outlined,
                       title: 'TabNews',
                       subtitle: l10n.onboardingTabNewsSubtitle,
+                      color: context.categoryColors.tabnews,
                       selected: _selected == FeedSource.tabnews,
                       onTap: () =>
                           setState(() => _selected = FeedSource.tabnews),
@@ -156,6 +159,7 @@ class _SourceCard extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.subtitle,
+    required this.color,
     required this.selected,
     required this.onTap,
   });
@@ -163,29 +167,48 @@ class _SourceCard extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
+  final CategoryColor color;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final borderColor = selected
-        ? Theme.of(context).colorScheme.primary
-        : Theme.of(context).colorScheme.outlineVariant;
-
-    return Card(
-      elevation: selected ? 2 : 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: borderColor, width: selected ? 2 : 1),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: selected
+              ? color.color
+              : Theme.of(context).colorScheme.outlineVariant,
+          width: selected ? 2 : 1,
+        ),
+        gradient: selected
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [color.soft, color.soft.withAlpha(40)],
+              )
+            : null,
+        color: selected ? null : Theme.of(context).colorScheme.surfaceContainer,
       ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(20),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              Icon(icon, size: 32),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: color.soft,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, size: 24, color: color.onSoft),
+              ),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
@@ -194,7 +217,7 @@ class _SourceCard extends StatelessWidget {
                     Text(
                       title,
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
                           ),
                     ),
                     const SizedBox(height: 4),
@@ -208,9 +231,7 @@ class _SourceCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (selected)
-                Icon(Icons.check_circle,
-                    color: Theme.of(context).colorScheme.primary),
+              if (selected) Icon(Icons.check_circle, color: color.color),
             ],
           ),
         ),

@@ -26,6 +26,11 @@ dependencies:
   # (Android/Linux/Windows/macOS), fallback determinístico nos demais.
   dynamic_color: ^1.8.1
 
+  # Tipografia (redesign 2026-09): Sora (display/títulos) + Inter (corpo),
+  # embutidas em assets/fonts/ com allowRuntimeFetching=false — offline-first
+  # preservado (SPEC §10: nada de tráfego fora dos relays).
+  google_fonts: ^6.2.1
+
   # Internacionalização (SPEC §9.2) — nenhuma string de UI hardcoded.
   # Versão travada pelo SDK via flutter_localizations — não solte manualmente
   # (ver `flutter pub add intl` no erro do `pub get` se o SDK mudar).
@@ -67,6 +72,10 @@ dependencies:
   http: ^1.1.0
   url_launcher: ^6.3.0
 
+  # Parser XML para os feeds RSS/Atom da aba "RSS" (agregador de notícias
+  # brasileiras/locais + tech/AI) — app/lib/data/remote/rss_parser.dart.
+  xml: ^6.5.0
+
   # Versão do app em runtime (SPEC §15) — nunca hardcoded.
   package_info_plus: ^8.0.0
 
@@ -80,6 +89,28 @@ dependencies:
   # (adicionar contato / vincular dispositivo, SPEC §10.1).
   qr_flutter: ^4.1.0
   mobile_scanner: ^6.0.2
+
+  # Roadmap do agregador (knowledge/concepts/roadmap-aggregator.md) —
+  # dependências aprovadas pelo usuário em 2026-12-09, adicionadas quando a
+  # feature que as usa entra:
+  # #2 offline: prefetch só em rede não medida.
+  connectivity_plus: ^7.0.0
+  # #16 OPML: abrir/salvar arquivo .opml.
+  file_selector: ^1.0.3
+  # #14 podcasts: player de áudio dos episódios.
+  just_audio: ^0.10.4
+  # #14/#3 Linux: backend do just_audio (libmpv via media_kit); só é
+  # inicializado no Linux. Aprovado pelo usuário em 2026-12-10.
+  just_audio_media_kit: ^2.1.0
+  media_kit_libs_linux: ^1.2.1
+  # PHASE-D-BEGIN
+  # #23 share target (Android): receber link compartilhado.
+  receive_sharing_intent: ^1.9.0
+  # #3 TTS offline (Kokoro, baixado sob demanda; nunca no APK).
+  sherpa_onnx: ^1.13.0
+  # #3 TTS do sistema (fallback; padrão enquanto o modelo não baixou).
+  flutter_tts: ^4.2.3
+  # PHASE-D-END
 
 dev_dependencies:
   flutter_test:
@@ -97,6 +128,8 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   generate: true # aciona `flutter gen-l10n` no `flutter pub get`/build (ver l10n.yaml)
+  assets:
+    - assets/fonts/
 
 # Build hook do `package:sqlite3` (SPEC §10.5): baixa o build precompilado
 # do SQLCipher (verificado por sha256 pelo próprio pacote) em vez do

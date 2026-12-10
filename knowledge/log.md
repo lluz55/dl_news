@@ -7,6 +7,64 @@ type: log
 Histórico de mudanças relevantes no bundle OKF (`knowledge/`). Cada entrada:
 data, o que mudou, por quê.
 
+## 2026-12-10
+
+- **Áudio no Linux**: aprovadas e adicionadas `just_audio_media_kit` +
+  `media_kit_libs_linux` (libmpv). Podcast e saída do Kokoro tocam dentro do
+  app no Linux (`initLinuxAudioBackend()` no `main`, só Linux); se o backend
+  ou a libmpv falhar, o podcast abre no player do sistema e o Kokoro usa
+  `pw-play`/`paplay`/`aplay`. Ver `tts.md`.
+
+## 2026-12-09
+
+- **Roadmap do agregador implementado** (13 features, fases A-D; ver
+  `roadmap-aggregator.md`). Novos conceitos: `local-index.md` (segundo banco
+  SQLite local-only para FTS5/dedupe/offline/estatísticas/IA/ranking/tags —
+  o store CRDT assume HLC em toda tabela), `offline-reading.md`, `tts.md`.
+  `llm-summaries.md` passou de proposta a implementado (opt-in, aviso de
+  privacidade, chave em storage seguro). Schema CRDT v9-v16 (regras, prefs
+  offline, `user_feeds`, mídia de podcast, prefs da IA, coleções, `shared`,
+  prefs de TTS); banco local-only v1-v7. Dependências novas aprovadas:
+  `connectivity_plus`, `file_selector`, `just_audio`, `receive_sharing_intent`,
+  `sherpa_onnx` (fixado em ^1.13: a 2.x ignora o espeak-ng do Kokoro),
+  `flutter_tts`. `scripts/patch-android-manifest.sh` aplica o intent-filter
+  de share (manifest não é versionado). Correção: `SyncEngine.push` não
+  republica quando o changeset só tem tabelas vazias.
+
+- `rss-feeds.md` (novo): documenta a aba RSS (catálogo por categoria,
+  prefs `rss_categories` v7, parse em isolate, falha isolada por fonte).
+  User-Agent do `RssApiClient` deixou de carregar versão hardcoded.
+- Agregação RSS agendada (manhã/noite, ajustável), leitor de matéria no app
+  com extração de texto e "ler depois" (schema v8, `rss_articles`).
+  `llm-summaries.md` (novo): plano de resumo/priorização por LLM — proposta.
+
+## 2026-09-27
+
+- **Redesign de identidade visual** (pedido do usuário: "mais cores, mais
+  vivo/moderno/profissional/expressivo"). Três frentes:
+  - `design_system.md`: novo `AppCategoryColors` (`ThemeExtension`) — cada
+    `FeedSource` e `RssCategory` tem cor própria derivada de escalas OKLCH
+    50-900 (`color`/`onColor`/`soft`/`onSoft`), consumida via
+    `context.categoryColors`. Badges de score/tabcoins, chips de categoria
+    RSS, tabs, cards de onboarding e barras de profundidade de comentários
+    passam a usar essas cores. `AppRadioOption` ganhou `color` opcional para
+    o ícone.
+  - Tipografia: Sora (display/títulos) + Inter (corpo) via `google_fonts`,
+    com os 9 TTFs embutidos em `assets/fonts/` e
+    `GoogleFonts.config.allowRuntimeFetching = false` em `main.dart` —
+    offline-first preservado (SPEC §10). `AppTheme._build` mescla os dois
+    (Sora em display/headline/title, Inter em body/label) com letter-spacing
+    negativo nos títulos.
+  - `StoryTile` ganhou `rank` (1-based): os 3 primeiros colocados do feed HN
+    viram medalha ouro/prata/bronze OKLCH com `#posição`.
+- Armadilha registrada: testes que constroem `AppTheme` precisam de
+  `TestWidgetsFlutterBinding.ensureInitialized()` no `main()` — o
+  `google_fonts` carrega as fontes do asset bundle em runtime e sem binding
+  inicializado ele lança "Binding has not yet been initialized". Corrigido
+  em `test/ui/theme/seed_scale_test.dart`; novo
+  `test/ui/theme/app_category_colors_test.dart` cobre distinção de cores e
+  contraste WCAG AA de `onColor`/`onSoft` nos dois brilhos.
+
 ## 2026-07-11
 
 - Bundle OKF criado junto com o scaffold inicial do template (fundação:
@@ -225,3 +283,8 @@ data, o que mudou, por quê.
   - **Otimização Flutter:** Corrigidos 33 warnings de performance do Dart Analyze referentes ao uso de `const` nos construtores em vários arquivos (ex: `story_detail_screen.dart`, `story_tile.dart`, `tabnews_comment_tile.dart` e `tabnews_post_tile.dart`).
   - **Migração Riverpod:** Atualizado o teste de navegação adaptativa em `adaptive_nav_test.dart` substituindo o método obsoleto `overrideWithProvider` pelo moderno `overrideWith`.
   - **Orçamento e Verificação do Web Bundle:** Refatorada a lógica em [check-web-bundle.sh](/scripts/check-web-bundle.sh) para calcular a transferência de rede baseada no pior caso real de um único usuário (uma vez que os múltiplos builds de CanvasKit e SkWasm gerados pelo compilador são mutuamente exclusivos). O orçamento padrão `WEB_BUDGET_KB` foi redefinido para 4608 KB (4.5 MB) para alinhar-se à realidade do Flutter 3.44 que removeu suporte ao renderizador HTML legado, mantendo apenas renderizadores WASM/CanvasKit mais pesados por padrão.
+
+## 2026-12-09
+
+- `roadmap-aggregator.md` (novo): plano das features 2, 3, 6, 7, 8, 9, 11, 12, 14, 16, 20, 23, 24 em fases A–D, com pesquisa de TTS offline pt-BR (recomendação: sherpa_onnx + Kokoro int8, fallback TTS do sistema).
+- 2026-12-10: Kokoro pt-BR aprovado após amostras; mantido no Android, orçamento de APK 32→70 MB. `mpv-unwrapped` no flake (libmpv para just_audio_media_kit no Linux) e `platforms-android-37-0` (receive_sharing_intent 1.9). `check-apk-size.sh` passa a medir o release arm64.
