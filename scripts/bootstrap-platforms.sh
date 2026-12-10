@@ -43,4 +43,7 @@ flutter create . \
 # duplicam o que este template já define na raiz.
 rm -rf .idea dl_news.iml android/*.iml .gitignore README.md test/widget_test.dart
 
+# Customizações do manifest Android (share target, roadmap #23).
+"$ROOT/scripts/patch-android-manifest.sh"
+
 echo "Scaffolding de plataforma pronta em app/android, app/linux, app/web."

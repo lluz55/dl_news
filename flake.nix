@@ -38,6 +38,8 @@
           platforms-android-34
           platforms-android-35
           platforms-android-36
+          # API 37: exigida pelo receive_sharing_intent 1.9 (share target), 2026-12-10.
+          platforms-android-37-0
           cmake-3-22-1
           ndk-28-2-13676358
           emulator
@@ -58,6 +60,8 @@
           ninja
           libsecret
           jsoncpp
+          # Áudio no Linux (just_audio_media_kit → libmpv), aprovado 2026-12-10.
+          mpv-unwrapped
         ];
 
         goDeps = with pkgs; [ go protobuf protoc-gen-go ];
@@ -98,7 +102,7 @@
                 _flake_root="$(dirname "$_flake_root")"
               done
               if [ -f "$_flake_root/flake.nix" ]; then
-                export LD_LIBRARY_PATH="$_flake_root/app/build/linux/x64/debug/bundle/lib:$_flake_root/app/build/linux/x64/profile/bundle/lib:$_flake_root/app/build/linux/x64/release/bundle/lib:$LD_LIBRARY_PATH"
+                export LD_LIBRARY_PATH="$_flake_root/app/build/linux/x64/debug/bundle/lib:$_flake_root/app/build/linux/x64/profile/bundle/lib:$_flake_root/app/build/linux/x64/release/bundle/lib:${pkgs.lib.makeLibraryPath [ pkgs.mpv-unwrapped ]}:$LD_LIBRARY_PATH"
               else
                 echo "aviso: não achei flake.nix subindo a partir de $PWD; LD_LIBRARY_PATH do bundle do SQLCipher não foi ajustado" >&2
               fi
