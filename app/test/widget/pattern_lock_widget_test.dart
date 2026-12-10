@@ -38,8 +38,8 @@ void main() {
 
       final widgetFinder = find.byType(PatternLockWidget);
       final widgetRect = tester.getRect(widgetFinder);
-      final cellSize = 300 / 3;
-      final cellHalf = cellSize / 2;
+      const cellSize = 300 / 3;
+      const cellHalf = cellSize / 2;
 
       // Dot 0 center: (widgetLeft + cellHalf, widgetTop + cellHalf)
       // Dot 2 center: (widgetLeft + cellHalf + 2*cellSize, widgetTop + cellHalf)
@@ -86,8 +86,8 @@ void main() {
 
       final widgetFinder = find.byType(PatternLockWidget);
       final widgetRect = tester.getRect(widgetFinder);
-      final cellSize = 300 / 3;
-      final cellHalf = cellSize / 2;
+      const cellSize = 300 / 3;
+      const cellHalf = cellSize / 2;
 
       // Just touch dot 0 and release
       final d0 = Offset(widgetRect.left + cellHalf, widgetRect.top + cellHalf);
@@ -117,8 +117,8 @@ void main() {
 
       final widgetFinder = find.byType(PatternLockWidget);
       final widgetRect = tester.getRect(widgetFinder);
-      final cellSize = 300 / 3;
-      final cellHalf = cellSize / 2;
+      const cellSize = 300 / 3;
+      const cellHalf = cellSize / 2;
 
       final d0 = Offset(widgetRect.left + cellHalf, widgetRect.top + cellHalf);
       final d2 = Offset(

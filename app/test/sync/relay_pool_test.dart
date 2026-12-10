@@ -268,7 +268,13 @@ void main() {
         // anterior, então sem isso a reconexão seria "muda".
         expect(generations[1].sent, hasLength(1));
         final frame = jsonDecode(generations[1].sent.single as String) as List;
-        expect(frame, ['REQ', 'chat-inbox', {'kinds': [1059]}]);
+        expect(frame, [
+          'REQ',
+          'chat-inbox',
+          {
+            'kinds': [1059]
+          }
+        ]);
       },
     );
 
@@ -284,12 +290,12 @@ void main() {
 
         final future = pool.events.first;
         generations[1].incoming.add(
-          jsonEncode([
-            'EVENT',
-            'sub-1',
-            {'id': 'depois-de-reconectar'},
-          ]),
-        );
+              jsonEncode([
+                'EVENT',
+                'sub-1',
+                {'id': 'depois-de-reconectar'},
+              ]),
+            );
         final event = await future;
         expect(event['id'], 'depois-de-reconectar');
       },

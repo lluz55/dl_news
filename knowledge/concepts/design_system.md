@@ -37,6 +37,19 @@ ver `app/lib/ui/theme/color/seed_scale.dart`. A geração é **cacheada em
 memória** (`Map<Color, SeedScale>`) para não recalcular em rebuilds de tema.
 Em dark a curva de lightness é **invertida** (tom 50 vira o mais escuro).
 
+**Redesign 2026-09 — cores por categoria:** além da paleta de seed, existe um
+sistema de **cores por fonte/categoria** em `app/lib/ui/theme/app_category_colors.dart`
+(`AppCategoryColors`, `ThemeExtension`): cada `FeedSource` (HN=laranja,
+TabNews=verde, RSS=violeta) e cada `RssCategory` (Petrolina=âmbar,
+Juazeiro=ciano, Tecnologia=azul, IA=fúcsia, Brasil=verde-claro) tem um
+`CategoryColor` com `color`/`onColor`/`soft`/`onSoft` derivados de escalas
+OKLCH — consumo via `context.categoryColors`. Aplicações: badges de score
+(HN) e tabcoins (TabNews), chips de categoria RSS (tile + filtro), tabs da
+`StoriesScreen` (ícone colorido), cards de onboarding (ícone+gradiente),
+filtro de favoritos, barras de profundidade de comentários
+(`depthColors`, 6 matizes OKLCH) e chip de tabcoins no detalhe do TabNews.
+`StoryTile` aceita `rank` (1-based): top-3 vira medalha ouro/prata/bronze.
+
 A paleta de seed foi expandida de 8 para 18 cores, adicionando: purple, cyan,
 lime, fuchsia, orange, yellow, rose, sky, teal (duplicado como alias),
 blueGrey — cobrindo espectro cromático mais amplamente para preferências
@@ -114,18 +127,23 @@ Decisões de domínio que surgiram do grilling (ver `log.md` 2026-07-16):
   `cachedSeedScale`, `onColor`.
 - `app/lib/ui/theme/app_status_colors.dart` — `AppStatusColors`
   (success/warning/danger/info/neutral/urgent/note).
+- `app/lib/ui/theme/app_category_colors.dart` — `AppCategoryColors`
+  (cores por `FeedSource`/`RssCategory`, `depthColors`), `CategoryColor`,
+  `context.categoryColors`.
 - `app/lib/ui/theme/app_theme.dart` — `AppTheme._build` (override
   seletivo da primary family), `AppTheme.highContrast` (tema WCAG AAA),
-  `AppTheme.seedPalette` (18 cores).
+  `AppTheme.seedPalette` (18 cores), tipografia Sora/Inter.
 - `app/lib/ui/theme/components/` — componentes do design system. `buttons`:
-  `app_radio_group.dart` (`AppRadioGroup<T>`, ex-`app_toggle_group`),
+  `app_radio_group.dart` (`AppRadioGroup<T>`, ex-`app_toggle_group`;
+  `AppRadioOption.color` p/ ícone colorido),
   `app_switch.dart` (`AppSwitch`, boolean). Demais âncoras: `app_text_field`,
   `app_card`, `app_search_bar`, `app_list_tile`, `app_badge`,
   `app_bottom_sheet`. `StoriesScreen` usa `TabBar` M3 (categoria
   `navigation`), não mais o pill group.
 - Testes: `app/test/ui/theme/seed_scale_test.dart` (WCAG AA, monotonicidade
-  de lightness, cache); `app/test/ui/theme/components_test.dart`
-  (`AppRadioGroup`, `AppSwitch`).
+  de lightness, cache); `app/test/ui/theme/app_category_colors_test.dart`
+  (distinção de cores, contraste AA de `onColor`/`onSoft`, `depthColors`);
+  `app/test/ui/theme/components_test.dart` (`AppRadioGroup`, `AppSwitch`).
 
 Relacionado: [theming.md](theming.md) (tokens base, Material You),
 [ui-adaptive.md](ui-adaptive.md) (breakpoints/navegação),

@@ -26,6 +26,10 @@ double _contrast(Color a, Color b) {
 }
 
 void main() {
+  // google_fonts (Sora/Inter em assets/fonts/) precisa de binding
+  // inicializado para carregar as fontes nos testes de tema.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('SeedScale generation', () {
     const seed = Colors.teal;
 

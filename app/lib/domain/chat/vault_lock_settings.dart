@@ -21,7 +21,7 @@ class VaultLockSettings {
 
   static const defaults = VaultLockSettings(
     mode: VaultLockMode.inactivity,
-    timeout: Duration(seconds: 5),
+    timeout: Duration(minutes: 2),
     aggressiveLock: true,
   );
 

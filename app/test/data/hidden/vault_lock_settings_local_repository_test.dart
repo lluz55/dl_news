@@ -31,7 +31,7 @@ void main() {
     () async {
       final settings = await repository.watchVaultLockSettings().first;
       expect(settings.mode, VaultLockMode.inactivity);
-      expect(settings.timeout, const Duration(seconds: 5));
+      expect(settings.timeout, const Duration(minutes: 2));
       expect(settings.aggressiveLock, isTrue);
     },
   );

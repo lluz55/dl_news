@@ -118,8 +118,7 @@ void main() {
       expect(
         timedOut,
         isTrue,
-        reason:
-            'o timeout novo (5s) devia valer imediatamente, sem esperar os '
+        reason: 'o timeout novo (5s) devia valer imediatamente, sem esperar os '
             '~57s que faltavam no timer antigo (60s - 3s já passados)',
       );
     },
@@ -149,8 +148,7 @@ void main() {
       expect(
         timedOut,
         isTrue,
-        reason:
-            'modo contínuo nunca reinicia via toque/tecla (_resetTimer é '
+        reason: 'modo contínuo nunca reinicia via toque/tecla (_resetTimer é '
             'no-op) — sem didUpdateWidget, a troca de timeout não teria '
             'nenhuma outra chance de valer nesta sessão',
       );
@@ -187,8 +185,7 @@ void main() {
       expect(
         timedOut,
         isFalse,
-        reason:
-            'depois de virar modo inatividade, a tecla em t=3s devia '
+        reason: 'depois de virar modo inatividade, a tecla em t=3s devia '
             'resetar o cronômetro — só funciona se o handler de teclado '
             'tiver sido religado em didUpdateWidget',
       );

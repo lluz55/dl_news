@@ -1,4 +1,4 @@
-enum FeedSource { hn, tabnews }
+enum FeedSource { hn, tabnews, rss }
 
 extension FeedSourceExtension on FeedSource {
   String get dbValue => name;

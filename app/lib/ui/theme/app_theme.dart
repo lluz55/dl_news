@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
+import 'app_category_colors.dart';
 import 'app_spacing.dart';
 import 'app_status_colors.dart';
 import 'color/seed_scale.dart';
@@ -266,15 +268,23 @@ class AppTheme {
     final baseTextTheme = scheme.brightness == Brightness.light
         ? typography.black
         : typography.white;
-    final textTheme = baseTextTheme.copyWith(
-      titleSmall: baseTextTheme.titleSmall?.copyWith(
+    // Tipografia do redesign 2026-09: Sora (display geométrico) para
+    // títulos/headlines, Inter (legível) para corpo/rótulos. As fontes vêm
+    // de assets/fonts/ (offline-first; `allowRuntimeFetching = false` em
+    // main.dart). Tamanhos/cores continuam os do M3 — só a família muda.
+    final soraTheme = GoogleFonts.soraTextTheme(baseTextTheme);
+    final interTheme = GoogleFonts.interTextTheme(baseTextTheme);
+    final textTheme = interTheme.copyWith(
+      displayLarge: soraTheme.displayLarge?.copyWith(letterSpacing: -1.5),
+      displayMedium: soraTheme.displayMedium?.copyWith(letterSpacing: -1),
+      displaySmall: soraTheme.displaySmall?.copyWith(letterSpacing: -0.5),
+      headlineLarge: soraTheme.headlineLarge?.copyWith(letterSpacing: -1),
+      headlineMedium: soraTheme.headlineMedium?.copyWith(letterSpacing: -0.5),
+      headlineSmall: soraTheme.headlineSmall?.copyWith(letterSpacing: -0.25),
+      titleLarge: soraTheme.titleLarge?.copyWith(letterSpacing: -0.25),
+      titleMedium: soraTheme.titleMedium?.copyWith(letterSpacing: -0.25),
+      titleSmall: soraTheme.titleSmall?.copyWith(
         fontWeight: FontWeight.w600,
-      ),
-      headlineSmall: baseTextTheme.headlineSmall?.copyWith(
-        fontWeight: FontWeight.w500,
-      ),
-      headlineMedium: baseTextTheme.headlineMedium?.copyWith(
-        fontWeight: FontWeight.w500,
       ),
     );
 
@@ -287,6 +297,9 @@ class AppTheme {
         scheme.brightness == Brightness.dark
             ? AppStatusColors.dark
             : AppStatusColors.light,
+        scheme.brightness == Brightness.dark
+            ? AppCategoryColors.dark
+            : AppCategoryColors.light,
       ],
       splashFactory: InkSparkle.splashFactory,
       visualDensity: VisualDensity.standard,

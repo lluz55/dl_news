@@ -9,11 +9,16 @@ class AppRadioOption<T> {
     required this.value,
     required this.label,
     this.icon,
+    this.color,
   });
 
   final T value;
   final String label;
   final IconData? icon;
+
+  /// Cor opcional para o ícone (ex.: cor da categoria/fonte via
+  /// `context.categoryColors`). Nulo = cor padrão do tema.
+  final Color? color;
 }
 
 /// Um grupo vertical de RadioListTiles estilo Material 3, substituindo o AppToggleGroup.
@@ -54,7 +59,7 @@ class AppRadioGroup<T> extends StatelessWidget {
               title: Row(
                 children: [
                   if (opt.icon != null) ...[
-                    Icon(opt.icon, size: 20),
+                    Icon(opt.icon, size: 20, color: opt.color),
                     SizedBox(width: spacing.sm),
                   ],
                   Text(opt.label),

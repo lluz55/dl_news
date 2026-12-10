@@ -103,6 +103,9 @@ class VaultSecuritySettingsScreen extends ConsumerWidget {
                               ?.value
                               .timeout;
                           return DropdownButtonFormField<Duration>(
+                            // initialValue só vale na criação: a key recria o
+                            // campo quando o timeout muda por fora (ex.: sync).
+                            key: ValueKey(timeout),
                             decoration: InputDecoration(
                               contentPadding: EdgeInsets.symmetric(
                                 horizontal: spacing.md,
@@ -116,7 +119,7 @@ class VaultSecuritySettingsScreen extends ConsumerWidget {
                                 borderSide: BorderSide.none,
                               ),
                             ),
-                            value: _timeoutOptions.contains(timeout)
+                            initialValue: _timeoutOptions.contains(timeout)
                                 ? timeout
                                 : _timeoutOptions.first,
                             items: [

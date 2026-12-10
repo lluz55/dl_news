@@ -28,6 +28,16 @@ Modo de tema (claro/escuro/sistema), seed color (paleta curada,
 (linha única, mesmo padrão CRDT do resto do domínio; `seed_color` nulo = usa
 `AppTheme.defaultSeedColor`).
 
+**Tipografia (redesign 2026-09):** Sora (display/títulos) + Inter (corpo) via
+`google_fonts`, com os TTFs embutidos em `assets/fonts/` e
+`GoogleFonts.config.allowRuntimeFetching = false` em `main.dart` — o app é
+offline-first e não faz tráfego de rede fora dos relays (SPEC §10). O
+`AppTheme._build` mescla os dois temas do google_fonts sobre a base M3
+(tamanhos/cores preservados), com letter-spacing negativo nos títulos.
+Testes que constroem `AppTheme` precisam de
+`TestWidgetsFlutterBinding.ensureInitialized()` (o google_fonts carrega as
+fontes do asset bundle em runtime).
+
 ## Por quê
 
 Tratado como sistema desde o início (não retrofit) porque cor/spacing
