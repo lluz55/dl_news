@@ -17,7 +17,7 @@ de sync quando a Fase 4 estiver implementada).
 | Sync/rede (Dart) | `app/test/sync/` | Sem WebSocket real: injeta um `channelFactory` fake em `RelayPool` (ver `relay_pool_test.dart`) — mesma técnica se aplicar a `SyncEngine`/`Nip44Cipher`/`EventVerifier` quando saírem de `Unimplemented*` |
 | CLI (Go) | ao lado do pacote, `*_test.go` | `TestFuncName` padrão Go; roda via `go test ./...` |
 | Paridade de protocolo (constantes) | `scripts/check-protocol-parity.sh` | Compara `kinds.dart`↔`kinds.go` por nome/valor — roda no CI, não precisa de `flutter test`/`go test` |
-| Interop Dart↔Go (payload) | parcial | Go tem round-trip próprio (`cli/internal/payload/payload_test.go`); o envelope espelha `nip44_cipher.dart` (protobuf → base64 → NIP-44 auto-cifra). Falta o teste cruzado com vetor gerado em Dart (SPEC §16) |
+| Interop Dart↔Go (payload) | existe | Vetor compartilhado `shared/testdata/payload_interop.json`: `cli/internal/payload/interop_test.go` e `app/test/sync/payload_interop_test.dart` decifram o payload gerado pelo outro lado (SPEC §16). Regerar com `GEN_INTEROP=1`. Proto3 no Dart distingue "0 explícito" de ausente no `==` — o fixture omite zeros |
 
 ## Armadilha: `pumpAndSettle()` com spinner indeterminado
 

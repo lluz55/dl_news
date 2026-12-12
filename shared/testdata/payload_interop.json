@@ -1,0 +1,33 @@
+{
+  "comment": "Vetor de interop Dart<->Go (SPEC §16). Chave só de teste (escalar 3), nunca usada fora daqui. Regenerar: GEN_INTEROP=1 nos testes de cada lado.",
+  "secret_key": "0000000000000000000000000000000000000000000000000000000000000003",
+  "changeset": {
+    "schema_version": 1,
+    "device_id": "interop",
+    "created_at": "1765500000",
+    "changes": [
+      {
+        "table": "story_user_state",
+        "row_id": "42",
+        "field_name": "read",
+        "value_json": "1",
+        "hlc": {
+          "physical_ms": "1765500000000",
+          "logical": 7,
+          "node_id": "node-a"
+        }
+      },
+      {
+        "table": "user_feeds",
+        "row_id": "f1",
+        "hlc": {
+          "physical_ms": "1765500000001",
+          "node_id": "node-a"
+        },
+        "tombstone": true
+      }
+    ]
+  },
+  "go_content": "AjtgmI2uYHLVBM/8/46RfZSo9wveL4OTJ/xwBD0JDMnqUU9SdF30yAiiyIUFKfrHORt9MQSqqBnXlnDfGBZu0POWC5pUizN7M1tsnUpYeZm/8A6GgbAAAhwIba+JNKhNenM2d29GoVhcJfcvI+gQV2Xg2isqU6cDNHZwfx4qwOZF2z4Kbxm3wme0seO9tjoynazCqJPCL61sdESBus+5UsXY6ECOJC+Yv4M5rjcuTb/GNOgv/T/H+diLUQffKzYyyw/hSd4nw6EtP3kA2HX8XLOGhezul7nCvg9VGnQN+EFdiCo=",
+  "dart_content": "AnIuL5I6luSKRVyjLXm79TX+ZnpayvO2GkSXL6ZJ84A39XxnvweaYgdpNrG2+h0rdEGxlq2oK4KvqhgX/un1iQ0tuFd/Fble7yt9uKtRBHN0ah2TWqEeag9C9DBNFoMzjiZrIw8i8rSoVDCpL88mmgtG2mx1+LnUSMqUC9rvzH2pDl4YHTenIGtfTDPXzpuekn/aHDCfWy0o/n3hCIN1F5WT8hv3Uq3r9ENcl8Vcs43vIwnkS5GD3iOsRAyCxbbS1FvNeOvUPi8qPD/zmFfVWpIT9/cIHzGypy/LcnYZjcyEi9A="
+}

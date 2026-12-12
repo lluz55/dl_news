@@ -291,4 +291,4 @@ data, o que mudou, por quê.
 
 ## 2026-12-12
 
-- CLI Fase 4/5: `pull`/`export` verificam assinatura+autor, decifram NIP-44 e decodificam protobuf; `push` (Changeset) e `import` (Snapshot, exige `--yes`) leem protojson, cifram e publicam. Envelope em `cli/internal/payload` igual ao do app (base64 do protobuf antes do NIP-44). Bindings Go (`cli/internal/protocol/syncv1`) passam a ser versionados — o build Nix da CLI não roda `protoc`. Pendente: teste de interop cruzado Dart↔Go ([testing.md](concepts/testing.md)).
+- CLI Fase 4/5: `pull`/`export` verificam assinatura+autor, decifram NIP-44 e decodificam protobuf; `push` (Changeset) e `import` (Snapshot, exige `--yes`) leem protojson, cifram e publicam. Envelope em `cli/internal/payload` igual ao do app (base64 do protobuf antes do NIP-44). Bindings Go (`cli/internal/protocol/syncv1`) passam a ser versionados — o build Nix da CLI não roda `protoc`. Teste de interop cruzado Dart↔Go com vetor em `shared/testdata/payload_interop.json` ([testing.md](concepts/testing.md)).
