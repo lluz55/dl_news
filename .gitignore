@@ -8,7 +8,7 @@
 # gen-l10n` via pubspec `generate: true`).
 /app/lib/l10n/gen/
 /app/lib/sync/proto/
-/cli/internal/protocol/*.pb.go
+# (bindings Go em cli/internal/protocol/syncv1 são versionados: o build Nix da CLI não roda protoc)
 
 # Segredos de assinatura de release (SPEC.md §15/§18) — nunca versionados.
 # Ver scripts/setup-android-signing.sh e scripts/sign-release.sh.

@@ -5,72 +5,44 @@ import (
 	"flag"
 	"fmt"
 	"time"
-
-	gonostr "github.com/nbd-wtf/go-nostr"
-
-	internalnostr "dl_news/cli/internal/nostr"
-	"dl_news/cli/internal/protocol"
 )
 
-// pull busca o snapshot mais recente e os changesets do usuário. A busca
-// (conexão, filtros, coleta) já é real; decifrar (NIP-44) e decodificar o
-// payload protobuf são Fase 4/5 (SPEC §17) — ver shared/PROTOCOL.md §2.
+// pull busca o snapshot mais recente e os changesets do usuário, verifica
+// assinaturas, decifra (NIP-44) e decodifica (protobuf), e mostra um
+// resumo. Para o conteúdo completo em JSON use 'export'.
 func runPull(args []string) error {
 	fs := flag.NewFlagSet("pull", flag.ExitOnError)
-	relays := fs.String("relays", "wss://relay.damus.io,wss://nos.lol,wss://relay.nostr.band,wss://offchain.pub,wss://relay.snort.social", "relays separados por vírgula")
-	pubkey := fs.String("pubkey", "", "pubkey hex a buscar; default: derivada da chave local")
+	relays := fs.String("relays", defaultRelays, "relays separados por vírgula")
 	keyPath := fs.String("key", "", "arquivo da chave secreta; default: caminho padrão da keystore")
 	timeout := fs.Duration("timeout", 10*time.Second, "tempo máximo de coleta")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-
-	pk := *pubkey
-	if pk == "" {
-		sk, err := loadKey(*keyPath)
-		if err != nil {
-			return fmt.Errorf("--pubkey não informado e chave local indisponível: %w", err)
-		}
-		pk, err = gonostr.GetPublicKey(sk)
-		if err != nil {
-			return err
-		}
+	sk, err := loadKey(*keyPath)
+	if err != nil {
+		return err
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), *timeout)
 	defer cancel()
-
-	client, err := internalnostr.Connect(ctx, splitRelays(*relays))
-	if err != nil {
-		return err
-	}
-	defer client.Close()
-
-	snapshots, err := client.FetchEvents(ctx, gonostr.Filters{
-		gonostr.Filter{
-			Kinds:   []int{protocol.TemplateSnapshotKind},
-			Authors: []string{pk},
-			Tags:    gonostr.TagMap{"d": []string{protocol.SnapshotDTag}},
-			Limit:   1,
-		},
-	})
+	st, err := fetchSyncState(ctx, splitRelays(*relays), sk)
 	if err != nil {
 		return err
 	}
 
-	changesets, err := client.FetchEvents(ctx, gonostr.Filters{
-		gonostr.Filter{
-			Kinds:   []int{protocol.TemplateChangesetKind},
-			Authors: []string{pk},
-		},
-	})
-	if err != nil {
-		return err
+	if st.Snapshot != nil {
+		fmt.Printf("snapshot: schema v%d, %d linha(s), dispositivo %s\n",
+			st.Snapshot.SchemaVersion, len(st.Snapshot.Rows), st.Snapshot.DeviceId)
+	} else {
+		fmt.Println("snapshot: nenhum")
 	}
-
-	fmt.Printf("recebidos %d snapshot(s) e %d changeset(s), ainda cifrados (NIP-44)\n",
-		len(snapshots), len(changesets))
-	fmt.Println("decifra + decodificação protobuf pendentes (Fase 4/5, SPEC §17);" +
-		" use 'backup' para só arquivar os eventos cifrados")
+	changes := 0
+	for _, cs := range st.Changesets {
+		changes += len(cs.Changes)
+	}
+	fmt.Printf("changesets: %d (%d alteração(ões) de campo)\n", len(st.Changesets), changes)
+	if st.Skipped > 0 {
+		fmt.Printf("descartados: %d evento(s) com assinatura, autor ou cifra inválidos\n", st.Skipped)
+	}
 	return nil
 }

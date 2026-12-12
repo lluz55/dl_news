@@ -288,3 +288,7 @@ data, o que mudou, por quê.
 
 - `roadmap-aggregator.md` (novo): plano das features 2, 3, 6, 7, 8, 9, 11, 12, 14, 16, 20, 23, 24 em fases A–D, com pesquisa de TTS offline pt-BR (recomendação: sherpa_onnx + Kokoro int8, fallback TTS do sistema).
 - 2026-12-10: Kokoro pt-BR aprovado após amostras; mantido no Android, orçamento de APK 32→70 MB. `mpv-unwrapped` no flake (libmpv para just_audio_media_kit no Linux) e `platforms-android-37-0` (receive_sharing_intent 1.9). `check-apk-size.sh` passa a medir o release arm64.
+
+## 2026-12-12
+
+- CLI Fase 4/5: `pull`/`export` verificam assinatura+autor, decifram NIP-44 e decodificam protobuf; `push` (Changeset) e `import` (Snapshot, exige `--yes`) leem protojson, cifram e publicam. Envelope em `cli/internal/payload` igual ao do app (base64 do protobuf antes do NIP-44). Bindings Go (`cli/internal/protocol/syncv1`) passam a ser versionados — o build Nix da CLI não roda `protoc`. Pendente: teste de interop cruzado Dart↔Go ([testing.md](concepts/testing.md)).

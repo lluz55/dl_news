@@ -1,25 +1,64 @@
 package cmd
 
 import (
+	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
+	"os"
+	"time"
+
+	"google.golang.org/protobuf/encoding/protojson"
 )
 
-// export decifraria e decodificaria o estado remoto para JSON de backup.
-// Depende da mesma peça pendente que 'pull' (NIP-44 + protobuf, Fase 4/5,
-// SPEC §17). Para arquivar os eventos como estão (ainda cifrados), use
-// 'backup', que já funciona hoje.
+// export decifra o estado remoto (snapshot + changesets) e grava em JSON.
+// O arquivo contém dados em texto plano: é gravado com permissão 0600.
 func runExport(args []string) error {
 	fs := flag.NewFlagSet("export", flag.ExitOnError)
-	_ = fs.String("out", "export.json", "arquivo de saída")
-	_ = fs.String("relays", "wss://relay.damus.io,wss://nos.lol,wss://relay.nostr.band,wss://offchain.pub,wss://relay.snort.social", "relays separados por vírgula")
-	_ = fs.String("key", "", "arquivo da chave secreta; default: caminho padrão da keystore")
+	out := fs.String("out", "export.json", "arquivo de saída")
+	relays := fs.String("relays", defaultRelays, "relays separados por vírgula")
+	keyPath := fs.String("key", "", "arquivo da chave secreta; default: caminho padrão da keystore")
+	timeout := fs.Duration("timeout", 10*time.Second, "tempo máximo de coleta")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	sk, err := loadKey(*keyPath)
+	if err != nil {
+		return err
+	}
 
-	return fmt.Errorf(
-		"export: decifra NIP-44 + decodificação protobuf pendentes (Fase 4/5, SPEC §17); " +
-			"use 'backup' para arquivar os eventos ainda cifrados",
-	)
+	ctx, cancel := context.WithTimeout(context.Background(), *timeout)
+	defer cancel()
+	st, err := fetchSyncState(ctx, splitRelays(*relays), sk)
+	if err != nil {
+		return err
+	}
+
+	m := protojson.MarshalOptions{UseProtoNames: true}
+	doc := struct {
+		Snapshot   json.RawMessage   `json:"snapshot,omitempty"`
+		Changesets []json.RawMessage `json:"changesets"`
+	}{Changesets: []json.RawMessage{}}
+	if st.Snapshot != nil {
+		if doc.Snapshot, err = m.Marshal(st.Snapshot); err != nil {
+			return err
+		}
+	}
+	for _, cs := range st.Changesets {
+		b, err := m.Marshal(cs)
+		if err != nil {
+			return err
+		}
+		doc.Changesets = append(doc.Changesets, b)
+	}
+	data, err := json.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(*out, data, 0o600); err != nil {
+		return err
+	}
+	fmt.Printf("export: snapshot=%t, %d changeset(s) decifrados em %s (descartados: %d)\n",
+		st.Snapshot != nil, len(st.Changesets), *out, st.Skipped)
+	return nil
 }

@@ -42,10 +42,10 @@ Uso:
 
 Comandos:
   keygen   Gera par de chaves Nostr (nsec/npub)
-  pull     Baixa snapshot + changesets do relay (decifra: pendente, ver TODO)
-  push     Publica um changeset/snapshot a partir de um arquivo (pendente)
-  export   Exporta o estado decifrado (JSON) para backup (pendente)
-  import   Importa estado de um arquivo e publica (pendente)
+  pull     Baixa, verifica e decifra snapshot + changesets (resumo)
+  push     Cifra e publica um Changeset (protojson) de um arquivo
+  export   Exporta o estado decifrado (JSON) para backup
+  import   Publica um Snapshot (protojson) substituindo o remoto (--yes)
   backup   Arquiva os eventos cifrados (snapshot+changesets) para armazenamento frio
   ping     Envia ping NIP-44 cifrado e aguarda pong (testa se usuário está online)
   update   Publica notificação de atualização para um usuário`)

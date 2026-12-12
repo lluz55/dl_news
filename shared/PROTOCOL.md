@@ -74,7 +74,7 @@ scripts/gen-proto.sh
 O script roda `protoc` (disponível nos devShells `app-linux`/`cli`, ver
 `flake.nix`) com os plugins `protoc-gen-dart` e `protoc-gen-go`. Saída:
 - Dart: `app/lib/sync/proto/` (gerado — não versionado, ver `.gitignore`)
-- Go: `cli/internal/protocol/syncv1/` (gerado — não versionado)
+- Go: `cli/internal/protocol/syncv1/` (gerado — **versionado**, pois o build Nix da CLI não roda `protoc`)
 
 ## 7. Kinds de comunicação dev→usuário (ping/update)
 

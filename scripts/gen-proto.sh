@@ -12,7 +12,7 @@ cd "$ROOT"
 
 PROTO_DIR="shared/proto"
 DART_OUT="app/lib/sync/proto"
-GO_OUT="cli/internal/protocol"
+GO_OUT="cli/internal/protocol/syncv1"
 
 if ! command -v protoc >/dev/null 2>&1; then
   echo "protoc não encontrado — entre em 'nix develop .#cli' ou '.#app-linux'"
@@ -40,4 +40,4 @@ else
   echo "protoc-gen-go não encontrado — pulando codegen Go (devShell cli já inclui)"
 fi
 
-echo "OK. Bindings gerados não são versionados (ver .gitignore)."
+echo "OK. Dart gerado não é versionado; Go (syncv1) é: commite a mudança."
