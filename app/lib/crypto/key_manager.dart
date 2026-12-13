@@ -31,10 +31,9 @@ class KeyManager {
 
   /// Carrega a chave existente ou gera e persiste uma nova.
   ///
-  /// TODO(fase-3, SPEC §10.1): na Web, esta classe não deve ser usada — o
-  /// app nunca guarda a chave no navegador. Web usa NIP-07 (extensão) ou
-  /// NIP-46 (assinador remoto/bunker); implementar um `WebSigner`
-  /// equivalente em `app/lib/crypto/` que não persista segredo local.
+  /// Na Web esta classe não é usada (SPEC §10.1): o app nunca guarda a chave
+  /// no navegador — o sync usa `connectNip07Signer` (`nip07_signer.dart`).
+  /// NIP-46 (bunker) seria outra implementação de `NostrSigner`.
   Future<Keys> loadOrCreate() async {
     if (kIsWeb) {
       throw UnsupportedError(

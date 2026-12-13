@@ -39,6 +39,7 @@ dependencies:
   # Persistência + CRDT local (SPEC §6)
   sqlite_crdt: ^3.0.4
   sqflite_common_ffi: ^2.3.3 # backend desktop (Linux) para sqlite_crdt
+  sqflite_common_ffi_web: ^1.2.0 # backend Web (IndexedDB) — já vinha via sqlite_crdt
   path_provider: ^2.1.4
   path: ^1.9.0
 

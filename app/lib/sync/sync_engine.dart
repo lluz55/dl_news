@@ -1,13 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:developer' as developer;
 
-import 'package:nostr/nostr.dart' as nostr;
 import 'package:sqlite_crdt/sqlite_crdt.dart' show Hlc;
 
+import '../crypto/nostr_signer.dart';
 import '../data/local/app_database.dart';
 import 'changeset_codec.dart';
 import 'event_verifier.dart';
-import 'nip44_cipher.dart';
 import 'nostr/kinds.dart';
 import 'nostr/relay_pool.dart';
 import 'proto/changeset.pb.dart' as proto;
@@ -24,16 +24,13 @@ class SyncEngine {
   SyncEngine({
     required AppDatabase database,
     required RelayPool relayPool,
-    Nip44Cipher? cipher,
     EventVerifier? verifier,
   })  : _database = database,
         _relayPool = relayPool,
-        _cipher = cipher ?? const RealNip44Cipher(),
         _verifier = verifier ?? const RealEventVerifier();
 
   final AppDatabase _database;
   final RelayPool _relayPool;
-  final Nip44Cipher _cipher;
   final EventVerifier _verifier;
 
   /// Watermark de "último HLC publicado" (SPEC §7.2), em memória por instância
@@ -50,8 +47,7 @@ class SyncEngine {
   /// Publica os deltas locais desde o último watermark como um evento
   /// `changeset` (kind [templateChangesetKind]), cifrado com NIP-44.
   Future<void> push({
-    required String secretKeyHex,
-    required String publicKeyHex,
+    required NostrSigner signer,
   }) async {
     // Captura o ponto atual ANTES de ler o changeset: tudo modificado até
     // aqui entra neste push, e o próximo parte daqui. Se algo mudar durante o
@@ -69,20 +65,17 @@ class SyncEngine {
       deviceId: _database.crdt.nodeId,
     );
 
-    final ciphertext = await _cipher.encrypt(
-      secretKeyHex: secretKeyHex,
-      ownPublicKeyHex: publicKeyHex,
-      plaintext: changesetProto.writeToBuffer(),
+    final ciphertext = await signer.nip44Encrypt(
+      signer.publicKey,
+      base64Encode(changesetProto.writeToBuffer()),
     );
 
-    final event = nostr.Event.from(
+    final event = await signer.signEvent(
       kind: templateChangesetKind,
       content: ciphertext,
-      secretKey: secretKeyHex,
-      tags: const [],
     );
 
-    _relayPool.publish(event.toMap());
+    _relayPool.publish(event);
     _pushWatermark = upTo;
   }
 
@@ -90,14 +83,13 @@ class SyncEngine {
   /// depois os changesets desde o timestamp do snapshot, decifra, valida
   /// assinatura e aplica no store local via merge CRDT idempotente.
   Future<void> pull({
-    required String secretKeyHex,
-    required String publicKeyHex,
+    required NostrSigner signer,
   }) async {
     const snapshotSubscription = 'bootstrap-snapshot';
     _relayPool.subscribe(snapshotSubscription, [
       {
         'kinds': [templateSnapshotKind],
-        'authors': [publicKeyHex],
+        'authors': [signer.publicKey],
         '#d': [snapshotDTag],
         'limit': 1,
       },
@@ -107,7 +99,7 @@ class SyncEngine {
       subscriptionId: snapshotSubscription,
       matches: (event) =>
           event['kind'] == templateSnapshotKind &&
-          event['pubkey'] == publicKeyHex,
+          event['pubkey'] == signer.publicKey,
     );
 
     // Watermark de corte para a busca de changesets a seguir: se há um
@@ -118,11 +110,7 @@ class SyncEngine {
 
     if (snapshotEvents.isNotEmpty) {
       final snapshotEvent = snapshotEvents.first;
-      final decrypted = await _cipher.decrypt(
-        secretKeyHex: secretKeyHex,
-        ownPublicKeyHex: publicKeyHex,
-        ciphertext: snapshotEvent['content'] as String,
-      );
+      final decrypted = await _open(signer, snapshotEvent['content'] as String);
       final snapshot = proto.Snapshot.fromBuffer(decrypted);
       await _database.merge(snapshotToChangeset(snapshot));
       sinceSeconds = snapshot.createdAt.toInt();
@@ -132,7 +120,7 @@ class SyncEngine {
     _relayPool.subscribe(changesetSubscription, [
       {
         'kinds': [templateChangesetKind],
-        'authors': [publicKeyHex],
+        'authors': [signer.publicKey],
         'since': sinceSeconds,
       },
     ]);
@@ -141,14 +129,13 @@ class SyncEngine {
       subscriptionId: changesetSubscription,
       matches: (event) =>
           event['kind'] == templateChangesetKind &&
-          event['pubkey'] == publicKeyHex,
+          event['pubkey'] == signer.publicKey,
     );
 
     for (final event in changesetEvents) {
       await _decryptAndMergeChangeset(
         event,
-        secretKeyHex: secretKeyHex,
-        publicKeyHex: publicKeyHex,
+        signer: signer,
       );
     }
   }
@@ -158,15 +145,14 @@ class SyncEngine {
   /// aplicado no store local; o stream emite depois de cada merge bem
   /// sucedido (útil para a UI/testes saberem que uma rodada terminou).
   Stream<void> watchRemoteChanges({
-    required String secretKeyHex,
-    required String publicKeyHex,
+    required NostrSigner signer,
   }) {
     const liveSubscription = 'live-changesets';
     final nowSeconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     _relayPool.subscribe(liveSubscription, [
       {
         'kinds': [templateChangesetKind],
-        'authors': [publicKeyHex],
+        'authors': [signer.publicKey],
         'since': nowSeconds,
       },
     ]);
@@ -175,7 +161,7 @@ class SyncEngine {
         .where(
           (event) =>
               event['kind'] == templateChangesetKind &&
-              event['pubkey'] == publicKeyHex,
+              event['pubkey'] == signer.publicKey,
         )
         // `verify` agora é assíncrono (Schnorr fora da UI thread): um `where`
         // síncrono não serve mais, então verifica via `asyncMap` e filtra os
@@ -191,8 +177,7 @@ class SyncEngine {
       try {
         await _decryptAndMergeChangeset(
           event,
-          secretKeyHex: secretKeyHex,
-          publicKeyHex: publicKeyHex,
+          signer: signer,
         );
       } on Object catch (e, st) {
         developer.log('changeset descartado',
@@ -203,17 +188,17 @@ class SyncEngine {
 
   Future<void> _decryptAndMergeChangeset(
     Map<String, Object?> event, {
-    required String secretKeyHex,
-    required String publicKeyHex,
+    required NostrSigner signer,
   }) async {
-    final decrypted = await _cipher.decrypt(
-      secretKeyHex: secretKeyHex,
-      ownPublicKeyHex: publicKeyHex,
-      ciphertext: event['content'] as String,
-    );
+    final decrypted = await _open(signer, event['content'] as String);
     final changeset = proto.Changeset.fromBuffer(decrypted);
     await _database.merge(changesetFromProto(changeset));
   }
+
+  /// Envelope de `shared/PROTOCOL.md` §2: NIP-44 auto-cifrado sobre o base64
+  /// dos bytes protobuf.
+  Future<List<int>> _open(NostrSigner signer, String content) async =>
+      base64Decode(await signer.nip44Decrypt(signer.publicKey, content));
 
   /// Coleta eventos de uma subscrição até o relay sinalizar `EOSE` (fim dos
   /// eventos armazenados) ou até [timeout] esgotar — o que vier primeiro.

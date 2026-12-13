@@ -292,3 +292,5 @@ data, o que mudou, por quê.
 ## 2026-12-12
 
 - CLI Fase 4/5: `pull`/`export` verificam assinatura+autor, decifram NIP-44 e decodificam protobuf; `push` (Changeset) e `import` (Snapshot, exige `--yes`) leem protojson, cifram e publicam. Envelope em `cli/internal/payload` igual ao do app (base64 do protobuf antes do NIP-44). Bindings Go (`cli/internal/protocol/syncv1`) passam a ser versionados — o build Nix da CLI não roda `protoc`. Teste de interop cruzado Dart↔Go com vetor em `shared/testdata/payload_interop.json` ([testing.md](concepts/testing.md)).
+- Fase 3 (Web): store local em IndexedDB (`sqflite_common_ffi_web`, fábrica explícita para funcionar em `--wasm`; `web/sqflite_sw.js` + `web/sqlite3.wasm` gerados por `scripts/setup-web-sqlite.sh`, com o wasm casando com o `sqlite3` do lock) e `NostrSigner` (`LocalKeySigner` / NIP-07) — `SyncEngine` não recebe mais a chave em hex. NIP-46 pendente. Ver [sync.md](concepts/sync.md).
+- Orçamento do bundle Web 4608 → 5120 KB, e `check-web-bundle.sh` passa a somar o `sqlite3.wasm` (download real do store Web). Decisão do usuário, 2026-12-13.

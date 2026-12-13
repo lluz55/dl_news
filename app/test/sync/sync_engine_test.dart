@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nostr/nostr.dart' as nostr;
 import 'package:stream_channel/stream_channel.dart' show StreamChannelMixin;
+import 'package:dl_news/crypto/nostr_signer.dart';
 import 'package:dl_news/data/local/app_database.dart';
 import 'package:dl_news/sync/nostr/kinds.dart';
 import 'package:dl_news/sync/nostr/relay_pool.dart';
@@ -91,8 +92,7 @@ void main() {
       final sub = outgoing.stream.listen(sentFrames.add);
 
       await engine.push(
-        secretKeyHex: ownKeys.secret,
-        publicKeyHex: ownKeys.public,
+        signer: LocalKeySigner(ownKeys),
       );
       await Future<void>.delayed(const Duration(milliseconds: 20));
       await sub.cancel();
@@ -121,8 +121,7 @@ void main() {
 
       // 1º push: publica o estado local.
       await engine.push(
-        secretKeyHex: ownKeys.secret,
-        publicKeyHex: ownKeys.public,
+        signer: LocalKeySigner(ownKeys),
       );
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(sentFrames, hasLength(1));
@@ -130,8 +129,7 @@ void main() {
       // 2º push sem nenhuma mutação local nova: o watermark suprime — nada é
       // republicado (antes do watermark, republicaria o estado inteiro).
       await engine.push(
-        secretKeyHex: ownKeys.secret,
-        publicKeyHex: ownKeys.public,
+        signer: LocalKeySigner(ownKeys),
       );
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(sentFrames, hasLength(1),
@@ -142,8 +140,7 @@ void main() {
         "INSERT INTO story_user_state (id, read, favorite) VALUES ('43', 0, 1)",
       );
       await engine.push(
-        secretKeyHex: ownKeys.secret,
-        publicKeyHex: ownKeys.public,
+        signer: LocalKeySigner(ownKeys),
       );
       await Future<void>.delayed(const Duration(milliseconds: 20));
       await sub.cancel();
@@ -179,8 +176,7 @@ void main() {
       final sentFrames = <dynamic>[];
       final sub = remoteOutgoing.stream.listen(sentFrames.add);
       await remoteEngine.push(
-        secretKeyHex: ownKeys.secret,
-        publicKeyHex: ownKeys.public,
+        signer: LocalKeySigner(ownKeys),
       );
       await Future<void>.delayed(const Duration(milliseconds: 20));
       await sub.cancel();
@@ -193,8 +189,7 @@ void main() {
       await remoteIncoming.close();
 
       final pullFuture = engine.pull(
-        secretKeyHex: ownKeys.secret,
-        publicKeyHex: ownKeys.public,
+        signer: LocalKeySigner(ownKeys),
       );
       // Dá tempo do REQ do snapshot chegar antes de responder.
       await Future<void>.delayed(const Duration(milliseconds: 10));

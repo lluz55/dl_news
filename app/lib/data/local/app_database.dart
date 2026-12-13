@@ -13,11 +13,9 @@ import 'ciphered_sqlite_crdt.dart';
 /// campo, tombstones para soft delete. Cifra em repouso (SQLCipher, SPEC
 /// §10.5) via [CipheredSqliteCrdt] em Linux/Android.
 ///
-/// Web ainda abre sem cifra: `sqlite_crdt` não tem um backend de
-/// persistência local dedicado para Web (TODO de Fase 3, ver
-/// knowledge/concepts/data-model.md) e SQLCipher não se aplica a esse
-/// backend de qualquer forma — não é uma regressão introduzida aqui, é uma
-/// limitação já existente que continua sem solução até esse TODO fechar.
+/// Web persiste em IndexedDB (`sqflite_common_ffi_web`, ver
+/// [CipheredSqliteCrdt.openWeb]) sem cifra: SQLCipher não roda no navegador
+/// e a chave Nostr nunca fica na Web (SPEC §10.1).
 class AppDatabase {
   AppDatabase._(this.crdt, this._close);
 
@@ -335,7 +333,7 @@ class AppDatabase {
   /// [DatabaseCipherKeyManager], nunca de texto plano no disco.
   static Future<AppDatabase> open({String fileName = 'dl_news.db'}) async {
     if (kIsWeb) {
-      final crdt = await SqliteCrdt.open(
+      final crdt = await CipheredSqliteCrdt.openWeb(
         fileName,
         version: _schemaVersion,
         onCreate: _onCreate,

@@ -44,9 +44,10 @@ class StoryStateController {
 
   Future<void> _tryPublish() async {
     try {
-      final keys = await _ref.read(ownKeysProvider.future);
+      final signer = await _ref.read(ownSignerProvider.future);
+      if (signer == null) return;
       final engine = await _ref.read(syncEngineProvider.future);
-      await engine.push(secretKeyHex: keys.secret, publicKeyHex: keys.public);
+      await engine.push(signer: signer);
     } on Object {
       // Best-effort: dispositivo offline / relay fora do ar não é erro de UX.
     }

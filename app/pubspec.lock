@@ -955,7 +955,7 @@ packages:
     source: hosted
     version: "2.4.3"
   sqflite_common_ffi_web:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: sqflite_common_ffi_web
       sha256: "8e9cc4bb519ff421985f719a652930eb6eee77a19a33612f589314984dab9312"

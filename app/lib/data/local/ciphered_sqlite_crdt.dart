@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 import 'package:sqlite_crdt/sqlite_crdt.dart';
 
 /// Adaptador mínimo de `Database`/`DatabaseExecutor` do sqflite para a
@@ -54,12 +55,49 @@ class CipheredSqliteCrdt extends SqlCrdt {
     int? version,
     FutureOr<void> Function(CrdtTableExecutor db, int version)? onCreate,
     FutureOr<void> Function(CrdtTableExecutor db, int from, int to)? onUpgrade,
+  }) =>
+      _open(
+        databaseFactoryFfi,
+        path,
+        onConfigure: (db) => db.execute("PRAGMA key = \"x'$cipherKeyHex'\";"),
+        version: version,
+        onCreate: onCreate,
+        onUpgrade: onUpgrade,
+      );
+
+  /// Web: IndexedDB via `sqflite_common_ffi_web` (worker `web/sqflite_sw.js` +
+  /// `web/sqlite3.wasm`). Sem cifra — SQLCipher não roda no navegador e a
+  /// chave Nostr nunca fica na Web (SPEC §10.1). A fábrica é passada aqui
+  /// explicitamente porque `SqliteCrdt.open` detecta Web por
+  /// `dart.library.html`, que não existe em builds `--wasm` — lá ele
+  /// tentaria a fábrica FFI e falharia.
+  static Future<CipheredSqliteCrdt> openWeb(
+    String name, {
+    int? version,
+    FutureOr<void> Function(CrdtTableExecutor db, int version)? onCreate,
+    FutureOr<void> Function(CrdtTableExecutor db, int from, int to)? onUpgrade,
+  }) =>
+      _open(
+        databaseFactoryFfiWeb,
+        name,
+        version: version,
+        onCreate: onCreate,
+        onUpgrade: onUpgrade,
+      );
+
+  static Future<CipheredSqliteCrdt> _open(
+    DatabaseFactory factory,
+    String path, {
+    OnDatabaseConfigureFn? onConfigure,
+    int? version,
+    FutureOr<void> Function(CrdtTableExecutor db, int version)? onCreate,
+    FutureOr<void> Function(CrdtTableExecutor db, int from, int to)? onUpgrade,
   }) async {
-    final db = await databaseFactoryFfi.openDatabase(
+    final db = await factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
         version: version,
-        onConfigure: (db) => db.execute("PRAGMA key = \"x'$cipherKeyHex'\";"),
+        onConfigure: onConfigure,
         onCreate: onCreate == null
             ? null
             : (db, version) =>

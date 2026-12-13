@@ -3,6 +3,7 @@ import 'package:nostr/nostr.dart' as nostr;
 
 import '../crash_logging.dart';
 import '../crypto/dev_config.dart';
+import '../crypto/nostr_signer.dart';
 import '../crypto/providers.dart';
 import '../data/providers.dart';
 import 'dev_ping_engine.dart';
@@ -51,23 +52,21 @@ final syncEngineProvider = FutureProvider<SyncEngine>((ref) async {
 /// Todos os eventos usam a **própria** chave como par NIP-44 (auto-cifra):
 /// nenhum outro dono decifra, e cada dispositivo do dono decifra tudo.
 final deviceSyncProvider = FutureProvider<void>((ref) async {
-  // Sem identidade local não há como cifrar/assinar o próprio changeset —
-  // é o caso da Web hoje (NIP-07/46 pendentes, `KeyManager` lança). Nesse
-  // caso o sync fica desligado em silêncio, não é um erro de UX.
-  final nostr.Keys keys;
+  // Sem identidade (Web sem extensão NIP-07 com NIP-44) não há como
+  // cifrar/assinar — o sync fica desligado em silêncio, não é erro de UX.
+  final NostrSigner? signer;
   try {
-    keys = await ref.watch(ownKeysProvider.future);
-  } on UnsupportedError {
-    return;
+    signer = await ref.watch(ownSignerProvider.future);
+  } on Object {
+    return; // usuário recusou o acesso na extensão
   }
+  if (signer == null) return;
   final engine = await ref.watch(syncEngineProvider.future);
 
-  await engine.pull(secretKeyHex: keys.secret, publicKeyHex: keys.public);
-  await engine.push(secretKeyHex: keys.secret, publicKeyHex: keys.public);
+  await engine.pull(signer: signer);
+  await engine.push(signer: signer);
 
-  final subscription = engine
-      .watchRemoteChanges(secretKeyHex: keys.secret, publicKeyHex: keys.public)
-      .listen(
+  final subscription = engine.watchRemoteChanges(signer: signer).listen(
         (_) {},
         onError: (Object e, StackTrace st) =>
             CrashLogger.instance.log(e, st, context: 'deviceSync'),

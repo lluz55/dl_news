@@ -13,7 +13,7 @@ comprometeu tudo.
 |------------|------------|
 | Android | Android Keystore via `flutter_secure_storage` |
 | Linux | Keyring do SO (libsecret) via `flutter_secure_storage` |
-| Web | App **nunca** guarda a chave: NIP-07 (extensão) ou NIP-46 (assinador remoto/bunker) |
+| Web | App **nunca** guarda a chave: NIP-07 (extensão, implementado via `NostrSigner`) ou NIP-46 (assinador remoto/bunker, pendente) |
 
 A chave do SQLCipher deriva de segredo no storage seguro — nunca em texto
 plano no disco. NIP-46 é recomendado como opção mesmo em desktop/mobile.

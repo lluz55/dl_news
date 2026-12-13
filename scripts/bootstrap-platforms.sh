@@ -21,6 +21,7 @@ cd "$ROOT/app" 2>/dev/null || { echo "diretório app/ não encontrado — puland
 
 if [ -d android ] && [ -d linux ] && [ -d web ]; then
   echo "scaffolding de plataforma já existe (app/android, app/linux, app/web) — nada a fazer."
+  "$ROOT/scripts/setup-web-sqlite.sh"
   exit 0
 fi
 
@@ -45,5 +46,6 @@ rm -rf .idea dl_news.iml android/*.iml .gitignore README.md test/widget_test.dar
 
 # Customizações do manifest Android (share target, roadmap #23).
 "$ROOT/scripts/patch-android-manifest.sh"
+"$ROOT/scripts/setup-web-sqlite.sh"
 
 echo "Scaffolding de plataforma pronta em app/android, app/linux, app/web."

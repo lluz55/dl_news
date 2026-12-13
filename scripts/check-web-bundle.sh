@@ -3,14 +3,15 @@
 # Problema alvo: o first-load do Flutter web crescer sem controle.
 #
 # Env:
-#   WEB_BUDGET_KB   orçamento em KB para o total gzip do bundle (default 3072)
+#   WEB_BUDGET_KB   orçamento em KB para o total gzip do bundle (default 5120)
 #   SKIP_BUILD=1    usa build/web já existente, sem rebuildar
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT/app" 2>/dev/null || { echo "diretório app/ não encontrado — pulando"; exit 0; }
 
-BUDGET_KB="${WEB_BUDGET_KB:-4608}"
+# 5120: inclui o sqlite3.wasm do store Web (IndexedDB, ~350 KB gzip).
+BUDGET_KB="${WEB_BUDGET_KB:-5120}"
 
 if ! command -v flutter >/dev/null 2>&1; then
   echo "flutter não encontrado — pulando (entre no devShell app-linux)"; exit 0
@@ -49,6 +50,12 @@ fi
 
 main_sz=$(( main_js_sz > main_wasm_sz ? main_js_sz : main_wasm_sz ))
 
+# sqlite3.wasm do store local Web (sempre baixado ao abrir o banco).
+sqlite_sz=0
+if [ -f "$OUT/sqlite3.wasm" ]; then
+  sqlite_sz=$(gzip -c "$OUT/sqlite3.wasm" | wc -c)
+fi
+
 max_ck_sz=0
 while IFS= read -r -d '' f; do
   sz=$(gzip -c "$f" | wc -c)
@@ -57,13 +64,14 @@ while IFS= read -r -d '' f; do
   fi
 done < <(find "$OUT/canvaskit" -type f -name '*.wasm' -print0)
 
-total=$((root_sz + main_sz + max_ck_sz))
+total=$((root_sz + main_sz + max_ck_sz + sqlite_sz))
 total_kb=$(( total / 1024 ))
 
 echo "Pior cenário de download único de rede (gzip):"
 echo "  - Arquivos base/bootstrap: $((root_sz / 1024)) KB"
 echo "  - Código principal (main.dart): $((main_sz / 1024)) KB"
 echo "  - Renderer (CanvasKit/SkWasm): $((max_ck_sz / 1024)) KB"
+echo "  - SQLite Web (sqlite3.wasm): $((sqlite_sz / 1024)) KB"
 echo "Total estimado por usuário: ${total_kb} KB — orçamento ${BUDGET_KB} KB"
 
 if [ "$total_kb" -gt "$BUDGET_KB" ]; then

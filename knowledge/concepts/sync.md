@@ -45,10 +45,19 @@ o **dirige** é a camada de providers, espelhando o padrão do chat oculto
   mutações do usuário (lido/favorito): persiste local (otimista) e **então**
   publica o changeset — mesmo espírito de `ChatSyncEngine.sendMessage`. A
   publicação é best-effort: offline/relay fora do ar nunca vira erro de UI.
-- **Identidade**: `ownKeysProvider` (`crypto/providers.dart`) expõe a chave
-  Nostr do dono em escopo raiz (a mesma que o baú reaprovia). Na Web
-  `KeyManager` lança (chave nunca fica no navegador — NIP-07/46 pendentes),
-  e o driver desliga o sync em silêncio.
+- **Identidade**: o sync recebe um `NostrSigner` (`crypto/nostr_signer.dart`)
+  de `ownSignerProvider`, nunca a chave em hex. Android/Linux: `LocalKeySigner`
+  sobre `ownKeysProvider` (a chave que o baú reaproveita). Web:
+  `connectNip07Signer` (`window.nostr`, exige `nip44`); sem extensão o
+  provider dá `null` e o driver desliga o sync em silêncio. NIP-46 seria outra
+  implementação de `NostrSigner` (pendente).
+- **Store na Web**: IndexedDB via `sqflite_common_ffi_web`
+  (`CipheredSqliteCrdt.openWeb`, sem cifra), com `app/web/sqflite_sw.js` e
+  `app/web/sqlite3.wasm` gerados por `scripts/setup-web-sqlite.sh` (chamado
+  pelo bootstrap; `app/web/` não é versionado). O wasm precisa casar com a
+  versão do pacote `sqlite3` no lock — após atualizá-lo, rode o script com
+  `--force`. A fábrica é explícita porque `SqliteCrdt.open` detecta
+  Web por `dart.library.html`, ausente em builds `--wasm`.
 
 ## Onde isso vive no código
 
