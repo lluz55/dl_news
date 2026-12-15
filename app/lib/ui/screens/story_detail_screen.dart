@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../domain/hn/comment.dart';
 import '../../domain/hn/hn_providers.dart';
@@ -10,6 +9,7 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../ui/theme/app_category_colors.dart';
 import '../../ui/theme/app_spacing.dart';
 import '../widgets/safe_markdown_body.dart';
+import '../widgets/open_link.dart';
 import 'hn/strip_html.dart';
 
 class StoryDetailScreen extends ConsumerStatefulWidget {
@@ -179,10 +179,7 @@ class _StoryHeader extends StatelessWidget {
               selectable: true,
               onTapLink: (text, href, title) {
                 if (href != null) {
-                  launchUrl(
-                    Uri.parse(href),
-                    mode: LaunchMode.externalApplication,
-                  );
+                  openLink(context, href);
                 }
               },
             ),
@@ -251,8 +248,7 @@ class _MetaBar extends StatelessWidget {
         if (url != null) ...[
           const SizedBox(height: 8),
           OutlinedButton.icon(
-            onPressed: () => launchUrl(Uri.parse(url!),
-                mode: LaunchMode.externalApplication),
+            onPressed: () => openLink(context, url!),
             icon: const Icon(Icons.open_in_new, size: 16),
             label: Text(urlHost ?? url!),
             style: OutlinedButton.styleFrom(
@@ -542,10 +538,7 @@ class _CommentBody extends StatelessWidget {
                     selectable: true,
                     onTapLink: (text, href, title) {
                       if (href != null) {
-                        launchUrl(
-                          Uri.parse(href),
-                          mode: LaunchMode.externalApplication,
-                        );
+                        openLink(context, href);
                       }
                     },
                   ),

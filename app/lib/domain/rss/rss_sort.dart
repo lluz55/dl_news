@@ -1,4 +1,6 @@
 import '../rank/rank_model.dart';
+import '../rules/feed_rule.dart' show FeedRuleEngine;
+import 'rss_category.dart';
 import 'rss_item.dart';
 
 /// Ordenação da aba RSS: `recent` (padrão, cronológica), `relevant` (nota da
@@ -52,4 +54,46 @@ List<RssItem> sortRssItems(
     return c != 0 ? c : a.$3.compareTo(b.$3);
   });
   return [for (final s in scored) s.$1];
+}
+
+/// Leva para o topo o que o usuário pediu para ver primeiro: palavras-chave,
+/// depois as categorias na ordem escolhida. Estável. Com [byDay] a prioridade
+/// vale dentro de cada dia (senão "Recentes" mostraria notícia velha na frente).
+List<RssItem> prioritizeRssItems(
+  List<RssItem> items, {
+  List<RssCategory> categories = const [],
+  List<String> keywords = const [],
+  bool byDay = false,
+}) {
+  if (categories.isEmpty && keywords.isEmpty) return items;
+  final words = [
+    for (final k in keywords)
+      if (k.trim().isNotEmpty) FeedRuleEngine.normalize(k.trim()),
+  ];
+  int rank(RssItem i) {
+    final text = FeedRuleEngine.normalize('${i.title} ${i.summary ?? ''}');
+    if (words.any(text.contains)) return 0;
+    final c = categories.indexOf(i.category);
+    return c < 0 ? categories.length + 1 : c + 1;
+  }
+
+  int day(RssItem i) {
+    final d = i.publishedAt?.toLocal();
+    return d == null ? 0 : d.year * 10000 + d.month * 100 + d.day;
+  }
+
+  final keyed = [
+    for (var i = 0; i < items.length; i++)
+      (
+        item: items[i],
+        day: byDay ? day(items[i]) : 0,
+        rank: rank(items[i]),
+        i: i
+      ),
+  ]..sort((a, b) {
+      if (a.day != b.day) return b.day.compareTo(a.day);
+      if (a.rank != b.rank) return a.rank.compareTo(b.rank);
+      return a.i.compareTo(b.i);
+    });
+  return [for (final k in keyed) k.item];
 }

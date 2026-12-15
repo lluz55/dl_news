@@ -38,11 +38,13 @@ class RssFeed {
   final String url;
 }
 
+const _youtube = 'https://www.youtube.com/feeds/videos.xml?channel_id=';
+
 /// Catálogo de feeds. Adicionar uma fonte = uma linha aqui; chips/filtro e
 /// configurações funcionam só com as categorias.
 const rssFeeds = <RssFeed>[
-  // Petrolina e região (via agregador de notícias — jornais locais da região
-  // não expõem RSS estável; busca por termo no Google News cobre todos).
+  // Petrolina e região: busca no Google News (cobertura ampla) + portais e
+  // canais locais com RSS próprio, verificados em 2026-12-14.
   RssFeed(
     category: RssCategory.petrolina,
     sourceName: 'Google News',
@@ -55,6 +57,51 @@ const rssFeeds = <RssFeed>[
     sourceName: 'Google News',
     url: 'https://news.google.com/rss/search?q=%22Juazeiro%20-%20BA%22'
         '&hl=pt-BR&gl=BR&ceid=BR:pt-419',
+  ),
+  RssFeed(
+    category: RssCategory.petrolina,
+    sourceName: 'G1 Petrolina',
+    url: 'https://g1.globo.com/rss/g1/pe/petrolina-regiao/',
+  ),
+  RssFeed(
+    category: RssCategory.petrolina,
+    sourceName: 'Carlos Britto',
+    url: 'https://www.carlosbritto.com/feed/',
+  ),
+  RssFeed(
+    category: RssCategory.petrolina,
+    sourceName: 'Waldiney Passos',
+    url: 'https://waldineypassos.com.br/feed/',
+  ),
+  RssFeed(
+    category: RssCategory.petrolina,
+    sourceName: 'Petrolina em Foco',
+    url: 'https://petrolinaemfoco.com.br/feed/',
+  ),
+  RssFeed(
+    category: RssCategory.petrolina,
+    sourceName: 'PetrolinaNews (YouTube)',
+    url: '${_youtube}UCZxiimJsYdunlkOSBsLhsbA',
+  ),
+  RssFeed(
+    category: RssCategory.petrolina,
+    sourceName: 'Divulga Petrolina (YouTube)',
+    url: '${_youtube}UCgatwDH6cxVo933V-Kbe3kw',
+  ),
+  RssFeed(
+    category: RssCategory.juazeiro,
+    sourceName: 'Preto no Branco',
+    url: 'https://pretonobranco.org/feed/',
+  ),
+  RssFeed(
+    category: RssCategory.juazeiro,
+    sourceName: 'redeGN (YouTube)',
+    url: '${_youtube}UCg8vW0URfzUg2SqFF1vOhaw',
+  ),
+  RssFeed(
+    category: RssCategory.juazeiro,
+    sourceName: 'Portal Spy (YouTube)',
+    url: '${_youtube}UC71cCfV1x9s2GuCqhte5yjg',
   ),
   RssFeed(
     category: RssCategory.tecnologia,

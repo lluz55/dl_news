@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import '../../../domain/feed_source_settings.dart';
 import '../../../domain/hn/hn_providers.dart';
 import '../../../domain/hn/story.dart';
 import '../../../domain/hn/story_state_controller.dart';
@@ -13,9 +13,16 @@ import '../../widgets/duplicate_badge.dart';
 import '../collections/collections_ui.dart';
 import '../../theme/app_category_colors.dart';
 import '../../theme/app_spacing.dart';
+import '../../widgets/open_link.dart';
+import 'strip_html.dart';
 
 class StoryTile extends ConsumerWidget {
-  const StoryTile({super.key, required this.storyId, this.rank});
+  const StoryTile({
+    super.key,
+    required this.storyId,
+    this.rank,
+    this.viewMode = FeedViewMode.list,
+  });
 
   final int storyId;
 
@@ -23,13 +30,16 @@ class StoryTile extends ConsumerWidget {
   /// ganham destaque cromático próprio (ver [_RankBadge]).
   final int? rank;
 
+  final FeedViewMode viewMode;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final storyAsync = ref.watch(storyProvider(storyId));
     final l10n = AppLocalizations.of(context)!;
 
     return storyAsync.when(
-      data: (story) => _StoryTileContent(story: story, rank: rank),
+      data: (story) =>
+          _StoryTileContent(story: story, rank: rank, viewMode: viewMode),
       loading: () => const _FeedCardSkeleton(),
       error: (error, stack) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -45,15 +55,23 @@ class StoryTile extends ConsumerWidget {
 }
 
 class _StoryTileContent extends ConsumerWidget {
-  const _StoryTileContent({required this.story, this.rank});
+  const _StoryTileContent({
+    required this.story,
+    this.rank,
+    this.viewMode = FeedViewMode.list,
+  });
 
   final Story story;
   final int? rank;
+  final FeedViewMode viewMode;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final spacing = context.spacing;
+    final isCards = viewMode == FeedViewMode.cards;
+    final snippet =
+        isCards && story.text != null ? stripHtml(story.text!).trim() : '';
     final storyIdStr = story.id.toString();
     final isRead = ref.watch(readIdsProvider.select(
       (async) => async.asData?.value.contains(storyIdStr) ?? false,
@@ -118,10 +136,7 @@ class _StoryTileContent extends ConsumerWidget {
                       ),
                       if (story.url != null)
                         TextButton(
-                          onPressed: () => launchUrl(
-                            Uri.parse(story.url!),
-                            mode: LaunchMode.externalApplication,
-                          ),
+                          onPressed: () => openLink(context, story.url!),
                           style: TextButton.styleFrom(
                             padding: EdgeInsets.zero,
                             visualDensity: VisualDensity.compact,
@@ -137,6 +152,17 @@ class _StoryTileContent extends ConsumerWidget {
                         )
                       else
                         const SizedBox.shrink(),
+                      if (snippet.isNotEmpty) ...[
+                        SizedBox(height: spacing.xs),
+                        Text(
+                          snippet,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                       SizedBox(height: spacing.sm),
                       _MetaRow(
                         author: story.by,

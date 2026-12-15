@@ -12,8 +12,8 @@ class FeedSourceLocalRepository implements FeedSourceRepository {
   Stream<FeedSourceSettings> watchSettings() {
     return _db.crdt
         .watch(
-      'SELECT feed_source, onboarding_completed FROM app_preferences '
-      'WHERE id = ?1',
+      'SELECT feed_source, onboarding_completed, feed_view_mode '
+      'FROM app_preferences WHERE id = ?1',
       () => [_rowId],
     )
         .map((rows) {
@@ -24,6 +24,9 @@ class FeedSourceLocalRepository implements FeedSourceRepository {
           row['feed_source'] as String? ?? 'hn',
         ),
         onboardingCompleted: (row['onboarding_completed'] as int?) != 0,
+        viewMode: FeedViewModeExtension.fromDb(
+          row['feed_view_mode'] as String? ?? 'list',
+        ),
       );
     });
   }
@@ -34,6 +37,10 @@ class FeedSourceLocalRepository implements FeedSourceRepository {
 
   @override
   Future<void> completeOnboarding() => _upsert('onboarding_completed', 1);
+
+  @override
+  Future<void> setViewMode(FeedViewMode mode) =>
+      _upsert('feed_view_mode', mode.dbValue);
 
   Future<void> _upsert(String column, Object? value) {
     return _db.crdt.execute(

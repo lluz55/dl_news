@@ -107,7 +107,8 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
       await ref.read(llmServiceProvider).testConnection();
       result = l10n.aiTestOk;
     } on LlmException catch (e) {
-      result = l10n.aiTestFail(e.message);
+      result = l10n.aiTestFail(
+          e.detail == null ? e.message : '${e.message}: ${e.detail}');
     }
     if (mounted) {
       setState(() {
@@ -115,6 +116,37 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
         _testResult = result;
       });
     }
+  }
+
+  Future<void> _pickModel(LlmSettings s) async {
+    final l10n = AppLocalizations.of(context)!;
+    await _save(s);
+    final List<String> models;
+    try {
+      models = await ref.read(llmServiceProvider).listModels();
+    } on LlmException catch (e) {
+      if (mounted) {
+        setState(() => _testResult = l10n.aiTestFail(e.detail ?? e.message));
+      }
+      return;
+    }
+    if (!mounted) return;
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(l10n.aiModel),
+        children: [
+          for (final m in models)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(ctx).pop(m),
+              child: Text(m),
+            ),
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    _model.text = picked;
+    await _save(ref.read(llmSettingsProvider).valueOrNull ?? s);
   }
 
   @override
@@ -162,6 +194,14 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
               ),
               SizedBox(height: spacing.md),
               AppTextField(controller: _model, label: l10n.aiModel),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: () => _pickModel(s),
+                  icon: const Icon(Icons.list_alt_outlined),
+                  label: Text(l10n.aiListModels),
+                ),
+              ),
               SizedBox(height: spacing.md),
               AppTextField(
                 controller: _key,

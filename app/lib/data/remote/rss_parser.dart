@@ -80,6 +80,7 @@ class RssParser {
       link: link,
       publishedAt: _parseDate(dateText),
       summary: summary.isEmpty ? null : summary,
+      imageUrl: _imageOf(item, link),
       mediaUrl: mediaUrl,
       mediaType: mediaUrl == null ? null : (mediaType ?? 'audio/mpeg'),
       durationSeconds: mediaUrl == null
@@ -118,6 +119,7 @@ class RssParser {
       link: link,
       publishedAt: _parseDate(dateText),
       summary: summary.isEmpty ? null : summary,
+      imageUrl: _imageOf(entry, link),
     );
   }
 
@@ -130,6 +132,46 @@ class RssParser {
     }
     return null;
   }
+}
+
+/// Capa do item: `media:content`/`media:thumbnail` (inclui o `media:group`
+/// do YouTube), `<enclosure image/*>` ou o primeiro `<img>` do HTML embutido.
+String? _imageOf(XmlElement item, String link) {
+  String? found;
+  for (final e in item.descendantElements) {
+    final name = e.name.local;
+    final type = e.getAttribute('type') ?? '';
+    final medium = e.getAttribute('medium') ?? '';
+    final isMedia = e.name.prefix == 'media' &&
+        (name == 'thumbnail' ||
+            (name == 'content' &&
+                (medium == 'image' ||
+                    type.startsWith('image') ||
+                    (medium.isEmpty && type.isEmpty))));
+    if (isMedia || (name == 'enclosure' && type.startsWith('image'))) {
+      found = _clean(e.getAttribute('url'));
+      if (found != null) break;
+    }
+  }
+  if (found == null) {
+    for (final e in item.childElements) {
+      if (!const ['description', 'encoded', 'content', 'summary']
+          .contains(e.name.local)) {
+        continue;
+      }
+      found = RegExp(r'''<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']''',
+              caseSensitive: false)
+          .firstMatch(e.innerText)
+          ?.group(1);
+      if (found != null) break;
+    }
+  }
+  if (found == null) return null;
+  final uri = Uri.tryParse(link)?.resolve(found.replaceAll('&amp;', '&'));
+  if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
+    return null;
+  }
+  return uri.toString();
 }
 
 /// Primeiro filho direto com nome local [name] (ignora namespace: itunes:,

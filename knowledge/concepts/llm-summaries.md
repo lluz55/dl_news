@@ -76,3 +76,12 @@ API **compatível com OpenAI** (`POST {baseUrl}/chat/completions`) gera:
 2. Score + ordenação "Relevantes".
 3. Briefing por edição + notificação local (depende do agendamento em
    segundo plano).
+
+## Compatibilidade entre provedores (2026-12-14)
+
+- O `detail` do erro do provedor aparece na UI (chave mascarada).
+- HTTP 400: repete só com `model` + `messages` (sem `temperature` e
+  `response_format`).
+- Modelos Claude no Command Code só existem em `/messages` (formato
+  Anthropic); o cliente roteia sozinho.
+- "Escolher modelo do provedor" lista `GET {baseUrl}/models`.

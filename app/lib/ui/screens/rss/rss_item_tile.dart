@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../domain/feed_source_settings.dart';
 import '../../../domain/llm/llm_providers.dart';
 import '../../../domain/rss/rss_providers.dart';
 import '../../../domain/rss/rss_sort.dart';
@@ -12,6 +13,7 @@ import '../../../l10n/gen/app_localizations.dart';
 import '../../../domain/search/search_hit.dart';
 import '../../widgets/rule_highlight.dart';
 import '../../widgets/duplicate_badge.dart';
+import '../../widgets/remote_image.dart';
 import '../collections/collections_ui.dart';
 import '../../theme/app_category_colors.dart';
 import '../../theme/app_spacing.dart';
@@ -72,15 +74,22 @@ class _RssScoreBadge extends ConsumerWidget {
 /// Cartão de item RSS: fonte/categoria, título, resumo e idade. Tap abre a
 /// matéria no leitor do app; o marcador salva para ler depois.
 class RssItemTile extends ConsumerWidget {
-  const RssItemTile({super.key, required this.item});
+  const RssItemTile({
+    super.key,
+    required this.item,
+    this.viewMode = FeedViewMode.list,
+  });
 
   final RssItem item;
+  final FeedViewMode viewMode;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final spacing = context.spacing;
     final theme = Theme.of(context);
+    final isCards = viewMode == FeedViewMode.cards;
+    final excerpt = isCards ? _rssCardExcerpt(item) : null;
     final verdict = watchRuleVerdict(ref, SearchSource.rss, item.title);
 
     return Padding(
@@ -132,7 +141,7 @@ class RssItemTile extends ConsumerWidget {
                       ),
                     _RssScoreBadge(item: item),
                     DuplicateBadge(source: SearchSource.rss, itemId: item.id),
-                    if (item.publishedAt != null) ...[
+                    if (!isCards && item.publishedAt != null) ...[
                       SizedBox(width: spacing.sm),
                       Text(
                         _relativeTime(item.publishedAt!, l10n),
@@ -141,34 +150,59 @@ class RssItemTile extends ConsumerWidget {
                         ),
                       ),
                     ],
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      tooltip: item.saved
-                          ? l10n.rssRemoveSaved
-                          : l10n.rssSaveForLater,
-                      icon: Icon(
-                        item.saved ? Icons.bookmark : Icons.bookmark_outline,
-                        size: 20,
-                      ),
-                      onPressed: () => toggleRssSaved(ref, item),
-                    ),
+                    if (!isCards) _RssSaveButton(item: item),
                   ],
                 ),
                 SizedBox(height: spacing.xs),
-                Text(
-                  item.title,
-                  style: theme.textTheme.titleSmall
-                      ?.copyWith(fontWeight: FontWeight.w600),
-                ),
-                if (item.summary != null) ...[
-                  SizedBox(height: spacing.xs),
-                  Text(
-                    item.summary!,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.title,
+                            style: theme.textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w600),
+                            maxLines: isCards ? 2 : null,
+                            overflow: isCards ? TextOverflow.ellipsis : null,
+                          ),
+                          if (isCards) ...[
+                            if (excerpt != null) ...[
+                              SizedBox(height: spacing.xs),
+                              _RssExcerpt(text: excerpt, maxLines: 3),
+                            ],
+                          ] else if (item.summary != null) ...[
+                            SizedBox(height: spacing.xs),
+                            _RssExcerpt(text: item.summary!, maxLines: 2),
+                          ],
+                        ],
+                      ),
                     ),
+                    if (item.imageUrl != null)
+                      RemoteImage(
+                        item.imageUrl!,
+                        width: isCards ? 112 : 96,
+                        height: isCards ? 84 : 72,
+                        padding: EdgeInsets.only(left: spacing.sm),
+                      ),
+                  ],
+                ),
+                if (isCards) ...[
+                  SizedBox(height: spacing.xs),
+                  Row(
+                    children: [
+                      if (item.publishedAt != null)
+                        Text(
+                          rssRelativeTime(item.publishedAt!, l10n),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      const Spacer(),
+                      _RssSaveButton(item: item),
+                    ],
                   ),
                 ],
               ],
@@ -176,6 +210,57 @@ class RssItemTile extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+String? _rssCardExcerpt(RssItem item) {
+  final summary = item.summary?.trim();
+  if (summary != null && summary.isNotEmpty) return summary;
+  final content = item.content;
+  if (content == null) return null;
+  final normalized = content.replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (normalized.isEmpty) return null;
+  if (normalized.length <= 500) return normalized;
+  return '${normalized.substring(0, 500).trimRight()}…';
+}
+
+class _RssExcerpt extends StatelessWidget {
+  const _RssExcerpt({required this.text, required this.maxLines});
+
+  final String text;
+  final int maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text(
+      text,
+      maxLines: maxLines,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+}
+
+class _RssSaveButton extends ConsumerWidget {
+  const _RssSaveButton({required this.item});
+
+  final RssItem item;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    return IconButton(
+      visualDensity: VisualDensity.compact,
+      tooltip: item.saved ? l10n.rssRemoveSaved : l10n.rssSaveForLater,
+      icon: Icon(
+        item.saved ? Icons.bookmark : Icons.bookmark_outline,
+        size: 20,
+      ),
+      onPressed: () => toggleRssSaved(ref, item),
     );
   }
 }

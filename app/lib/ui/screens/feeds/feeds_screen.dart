@@ -45,7 +45,7 @@ String feedKindHint(FeedKind k, AppLocalizations l10n) => switch (k) {
       FeedKind.lobsters => l10n.feedHintLobsters,
       FeedKind.lemmy => '!linux@lemmy.ml',
       FeedKind.mastodon => '@user@mastodon.social  /  #flutter@fosstodon.org',
-      FeedKind.youtube => 'https://www.youtube.com/channel/UC…',
+      FeedKind.youtube => '@canal  /  https://www.youtube.com/channel/UC…',
       FeedKind.podcast => 'https://exemplo.com/podcast.xml',
     };
 
@@ -141,6 +141,10 @@ class FeedsScreen extends ConsumerWidget {
     final spacing = context.spacing;
     final feeds = ref.watch(userFeedsProvider).valueOrNull ?? const [];
     final repo = ref.read(userFeedsRepositoryProvider);
+    final settings =
+        ref.watch(rssSettingsProvider).valueOrNull ?? RssSettings.defaults;
+    Future<void> save(RssSettings s) =>
+        ref.read(rssSettingsRepositoryProvider).saveExtras(s);
 
     return Scaffold(
       appBar: AppBar(
@@ -163,6 +167,7 @@ class FeedsScreen extends ConsumerWidget {
         onPressed: () => showDialog<void>(
           context: context,
           builder: (_) => AddFeedDialog(
+            fetchPage: ref.read(rssApiClientProvider).fetch,
             categories:
                 ref.read(rssSettingsProvider).valueOrNull?.enabledCategories ??
                     RssSettings.defaults.enabledCategories,
@@ -180,47 +185,104 @@ class FeedsScreen extends ConsumerWidget {
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
-          child: feeds.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(spacing.lg),
-                    child: Text(l10n.feedsEmpty, textAlign: TextAlign.center),
-                  ),
-                )
-              : ListView.builder(
-                  padding: EdgeInsets.only(bottom: spacing.xl * 3),
-                  itemCount: feeds.length,
-                  itemBuilder: (context, i) {
-                    final f = feeds[i];
-                    return ListTile(
-                      key: ValueKey(f.id),
-                      leading: Icon(feedKindIcon(f.kind)),
-                      title: Text(f.title, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(
-                        '${feedKindLabel(f.kind, l10n)} · '
-                        '${rssCategoryLabel(f.category, l10n)}',
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Switch(
-                            value: f.enabled,
-                            onChanged: (v) => repo.setEnabled(f.id, v),
-                          ),
-                          IconButton(
-                            tooltip: l10n.feedsDelete,
-                            icon: const Icon(Icons.delete_outline),
-                            onPressed: () => repo.delete(f.id),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
+          child: ListView(
+            padding: EdgeInsets.only(bottom: spacing.xl * 3),
+            children: [
+              _SectionTitle(l10n.feedsMineTitle),
+              if (feeds.isEmpty)
+                Padding(
+                  padding: EdgeInsets.all(spacing.md),
+                  child: Text(l10n.feedsEmpty),
                 ),
+              for (final f in feeds)
+                ListTile(
+                  key: ValueKey(f.id),
+                  leading: Icon(feedKindIcon(f.kind)),
+                  title: Text(f.title, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(
+                    '${feedKindLabel(f.kind, l10n)} · '
+                    '${rssCategoryLabel(f.category, l10n)}',
+                  ),
+                  trailing: _FeedActions(
+                    enabled: f.enabled,
+                    onChanged: (v) => repo.setEnabled(f.id, v),
+                    onDelete: () => repo.delete(f.id),
+                  ),
+                ),
+              _SectionTitle(l10n.feedsDefaultTitle),
+              for (final f in rssFeeds)
+                if (!settings.removedFeeds.contains(f.url))
+                  ListTile(
+                    key: ValueKey(f.url),
+                    leading: Icon(feedKindIcon(FeedPresets.detectKind(f.url))),
+                    title: Text(f.sourceName, overflow: TextOverflow.ellipsis),
+                    subtitle: Text(rssCategoryLabel(f.category, l10n)),
+                    trailing: _FeedActions(
+                      enabled: !settings.disabledFeeds.contains(f.url),
+                      onChanged: (v) => save(settings.copyWith(
+                        disabledFeeds: v
+                            ? settings.disabledFeeds.difference({f.url})
+                            : {...settings.disabledFeeds, f.url},
+                      )),
+                      onDelete: () => save(settings.copyWith(
+                        removedFeeds: {...settings.removedFeeds, f.url},
+                      )),
+                    ),
+                  ),
+              if (settings.removedFeeds.isNotEmpty)
+                TextButton.icon(
+                  onPressed: () =>
+                      save(settings.copyWith(removedFeeds: const {})),
+                  icon: const Icon(Icons.restore),
+                  label: Text(
+                      l10n.feedsRestoreDefaults(settings.removedFeeds.length)),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final spacing = context.spacing;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(spacing.md, spacing.md, spacing.md, 0),
+      child: Text(text, style: Theme.of(context).textTheme.titleSmall),
+    );
+  }
+}
+
+class _FeedActions extends StatelessWidget {
+  const _FeedActions({
+    required this.enabled,
+    required this.onChanged,
+    required this.onDelete,
+  });
+
+  final bool enabled;
+  final ValueChanged<bool> onChanged;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Switch(value: enabled, onChanged: onChanged),
+          IconButton(
+            tooltip: AppLocalizations.of(context)!.feedsDelete,
+            icon: const Icon(Icons.delete_outline),
+            onPressed: onDelete,
+          ),
+        ],
+      );
 }
 
 class AddFeedDialog extends StatefulWidget {
@@ -228,10 +290,14 @@ class AddFeedDialog extends StatefulWidget {
     super.key,
     required this.categories,
     required this.onSave,
+    this.fetchPage,
   });
 
   final List<RssCategory> categories;
   final Future<void> Function(FeedSpec spec, RssCategory category) onSave;
+
+  /// Para descobrir o `channel_id` de um `@canal` do YouTube.
+  final Future<String> Function(String url)? fetchPage;
 
   @override
   State<AddFeedDialog> createState() => _AddFeedDialogState();
@@ -252,7 +318,22 @@ class _AddFeedDialogState extends State<AddFeedDialog> {
   }
 
   Future<void> _save() async {
-    final spec = feedSpecFor(_kind, _input.text);
+    var spec = feedSpecFor(_kind, _input.text);
+    final page = FeedPresets.youtubeChannelPage(_input.text);
+    if (spec == null && _kind == FeedKind.youtube && page != null) {
+      try {
+        final html = await widget.fetchPage?.call(page);
+        final id = FeedPresets.youtubeChannelId(html ?? '');
+        if (id != null) {
+          final name = Uri.parse(page).pathSegments.last;
+          spec = FeedSpec(FeedPresets.youtube(id)!.url, '$name (YouTube)',
+              FeedKind.youtube);
+        }
+      } catch (_) {
+        // Sem rede ou bloqueado (CORS na Web): cai na mensagem de inválido.
+      }
+      if (!mounted) return;
+    }
     if (spec == null) {
       setState(() => _invalid = true);
       return;

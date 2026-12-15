@@ -8,6 +8,7 @@ import '../../data/local/rss_schedule_local_repository.dart';
 import '../../data/local/rss_settings_local_repository.dart';
 import '../../data/providers.dart';
 import '../../data/remote/article_extractor.dart';
+import '../../data/remote/article_images.dart';
 import '../../data/remote/rss_api_client.dart';
 import '../../data/remote/rss_parser.dart';
 import '../dedupe/dedupe.dart';
@@ -22,6 +23,7 @@ import 'rss_item.dart';
 import 'rss_schedule.dart';
 import 'rss_sort.dart';
 import 'rss_settings.dart';
+import 'user_feed.dart';
 import 'user_feed_providers.dart';
 
 /// Incrementa a cada agregação concluída; tarefas pós-agregação (IA, ranking,
@@ -91,22 +93,49 @@ Stream<List<RssItem>> _withRules(Ref ref, Stream<List<RssItem>> items) {
   );
 }
 
-/// Itens agregados das categorias habilitadas (chip "Todas") — lidos do
-/// store local, nunca da rede.
-final rssAllItemsProvider = StreamProvider<List<RssItem>>(
-  (ref) => _withRules(
-    ref,
-    ref.watch(rssArticleRepositoryProvider).watchItems(_enabled(ref)),
-  ),
-);
+/// Filtro de temas da aba (só em memória); vazio = todos os habilitados.
+final rssFilterProvider =
+    StateProvider<Set<RssCategory>>((ref) => const <RssCategory>{});
 
-final rssItemsForCategoryProvider =
-    StreamProvider.family<List<RssItem>, RssCategory>(
-  (ref, category) => _withRules(
-    ref,
-    ref.watch(rssArticleRepositoryProvider).watchItems([category]),
-  ),
-);
+/// Chave `categoria|fonte` das fontes desativadas/removidas — some da lista
+/// sem apagar o que já está no store. Fontes homônimas ativas vencem.
+Set<String> hiddenSources(RssSettings settings, List<UserFeed> userFeeds) {
+  String key(RssFeed f) => '${f.category.name}|${f.sourceName}';
+  final all = [
+    for (final f in rssFeeds) (feed: f, on: settings.isFeedActive(f.url)),
+    for (final u in userFeeds) (feed: u.toRssFeed(), on: u.enabled),
+  ];
+  return {
+    for (final f in all)
+      if (!f.on) key(f.feed),
+  }.difference({
+    for (final f in all)
+      if (f.on) key(f.feed),
+  });
+}
+
+/// Itens agregados das categorias habilitadas e filtradas — lidos do store
+/// local, nunca da rede.
+final rssItemsProvider = StreamProvider<List<RssItem>>((ref) {
+  final enabled = _enabled(ref);
+  final filter = ref.watch(rssFilterProvider);
+  final selected = [
+    for (final c in enabled)
+      if (filter.contains(c)) c,
+  ];
+  final hidden = hiddenSources(
+    ref.watch(rssSettingsProvider).valueOrNull ?? RssSettings.defaults,
+    ref.watch(userFeedsProvider).valueOrNull ?? const [],
+  );
+  final items = ref
+      .watch(rssArticleRepositoryProvider)
+      .watchItems(selected.isEmpty ? enabled : selected)
+      .map((list) => [
+            for (final i in list)
+              if (!hidden.contains('${i.category.name}|${i.sourceName}')) i,
+          ]);
+  return _withRules(ref, items);
+});
 
 final rssSavedItemsProvider = StreamProvider<List<RssItem>>(
   (ref) => ref.watch(rssArticleRepositoryProvider).watchSaved(),
@@ -151,7 +180,8 @@ class RssAggregator {
     final settings = await _ref.read(rssSettingsProvider.future);
     final userFeeds = await _ref.read(userFeedsProvider.future);
     final feeds = [
-      ...rssFeeds,
+      for (final f in rssFeeds)
+        if (settings.isFeedActive(f.url)) f,
       for (final u in userFeeds)
         if (u.enabled) u.toRssFeed(),
     ].where((f) => settings.isEnabled(f.category)).toList(growable: false);
@@ -189,9 +219,41 @@ class RssAggregator {
     await indexer.reconcileRss(await repo.allIds());
     await _ref.read(rssScheduleRepositoryProvider).setLastAggregation(now);
     _ref.read(aggregationTickProvider.notifier).state++;
+    unawaited(_fillImages());
     return merged.length;
   }
+
+  /// Feeds sem capa (vários portais locais): busca o `og:image` da matéria em
+  /// segundo plano. Google News fica de fora (a imagem seria o logo dele).
+  Future<void> _fillImages({int limit = 40, int parallel = 4}) async {
+    try {
+      final repo = _ref.read(rssArticleRepositoryProvider);
+      final client = _ref.read(rssApiClientProvider);
+      final ids = await repo.idsWithoutImage(limit);
+      for (var i = 0; i < ids.length; i += parallel) {
+        await Future.wait(ids.skip(i).take(parallel).map((id) async {
+          final host = Uri.tryParse(id)?.host ?? '';
+          var image = '';
+          if (host != 'news.google.com') {
+            try {
+              final html = await client.fetch(id);
+              final found = await compute(_coverImage, (html, id));
+              image = found ?? '';
+            } catch (_) {
+              return; // sem rede: tenta na próxima agregação
+            }
+          }
+          await repo.setImage(id, image);
+        }));
+      }
+    } catch (_) {
+      // Capa é enfeite: nunca derruba a agregação.
+    }
+  }
 }
+
+String? _coverImage((String html, String url) job) =>
+    extractArticleImages(job.$1, baseUrl: job.$2, max: 1).firstOrNull;
 
 final rssAggregatorProvider = Provider<RssAggregator>(RssAggregator.new);
 
@@ -240,36 +302,64 @@ class RssScheduler {
 
 final rssSchedulerProvider = Provider<RssScheduler>(RssScheduler.new);
 
+/// Por que o texto da matéria não pode ser exibido no app.
+enum ArticleFailure { youtube, googleNews, network, http, noText }
+
+/// Resultado da extração: [text] ou o motivo ([failure] + [detail] técnico).
+class ArticleContent {
+  const ArticleContent(String this.text)
+      : failure = null,
+        detail = null;
+  const ArticleContent.failed(ArticleFailure this.failure, [this.detail])
+      : text = null;
+
+  final String? text;
+  final ArticleFailure? failure;
+  final String? detail;
+}
+
 /// Conteúdo da matéria para leitura no app. Usa o texto já guardado; senão
 /// baixa a página, extrai em isolate e guarda (fica disponível offline).
-/// Retorna null quando não dá para extrair (UI oferece o navegador).
 final rssArticleContentProvider =
-    FutureProvider.autoDispose.family<String?, String>((ref, id) async {
+    FutureProvider.autoDispose.family<ArticleContent, String>((ref, id) async {
   final repo = ref.read(rssArticleRepositoryProvider);
   final item = await ref.read(rssItemProvider(id).future);
-  if (item?.content != null) return item!.content;
+  if (item?.content != null) return ArticleContent(item!.content!);
   // Vídeo do YouTube não tem matéria para extrair (a página é um SPA).
-  if (item?.isYoutube ?? false) return null;
-  final html = await ref.read(rssApiClientProvider).fetch(id);
-  final text = await compute(extractArticleText, html);
-  if (text != null) {
-    await repo.setContent(id, text);
-    if (item != null) {
-      await ref.read(searchIndexerProvider).index([
-        rssSearchDoc(RssItem(
-          category: item.category,
-          sourceName: item.sourceName,
-          title: item.title,
-          link: item.link,
-          publishedAt: item.publishedAt,
-          summary: item.summary,
-          content: text,
-          saved: item.saved,
-        )),
-      ]);
-    }
+  if (item?.isYoutube ?? false) {
+    return const ArticleContent.failed(ArticleFailure.youtube);
   }
-  return text;
+  final String html;
+  try {
+    html = await ref.read(rssApiClientProvider).fetch(id);
+  } on RssFetchException catch (e) {
+    return ArticleContent.failed(ArticleFailure.http, 'HTTP ${e.statusCode}');
+  } catch (e) {
+    return ArticleContent.failed(ArticleFailure.network, '$e');
+  }
+  final text = await compute(extractArticleText, html);
+  if (text == null) {
+    return Uri.tryParse(id)?.host == 'news.google.com'
+        ? const ArticleContent.failed(ArticleFailure.googleNews)
+        : ArticleContent.failed(
+            ArticleFailure.noText, 'HTML: ${html.length} bytes');
+  }
+  await repo.setContent(id, text);
+  if (item != null) {
+    await ref.read(searchIndexerProvider).index([
+      rssSearchDoc(RssItem(
+        category: item.category,
+        sourceName: item.sourceName,
+        title: item.title,
+        link: item.link,
+        publishedAt: item.publishedAt,
+        summary: item.summary,
+        content: text,
+        saved: item.saved,
+      )),
+    ]);
+  }
+  return ArticleContent(text);
 });
 
 /// Marca/desmarca "ler depois". Ao salvar, tenta já baixar o conteúdo para

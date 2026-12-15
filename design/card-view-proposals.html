@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DL_News — Proposta: visualização em cards</title>
+<style>
+  :root {
+    --bg: #f6faf8;
+    --surface: #ffffff;
+    --surface-2: #eef4f1;
+    --surface-3: #e2ece8;
+    --on-surface: #161d1b;
+    --on-variant: #3f4946;
+    --outline: #bfc9c5;
+    --primary: #00695c;
+    --on-primary: #ffffff;
+    --primary-container: #9ff2e4;
+    --on-primary-container: #00201c;
+    --hn: #d95f00;
+    --hn-soft: #ffdbca;
+    --hn-on-soft: #6b2600;
+    --tn: #2e7d32;
+    --tn-soft: #d5f5d4;
+    --tn-on-soft: #0a3a0e;
+    --rss: #6d3bd4;
+    --rss-soft: #e9ddff;
+    --rss-on-soft: #3f168f;
+    --amber: #b26a00;      --amber-soft: #ffe8c2; --amber-on: #4a2a00;
+    --cyan: #007a8a;       --cyan-soft: #c9f1f7; --cyan-on: #00343a;
+    --blue: #1f6fd0;       --blue-soft: #d7e7ff; --blue-on: #0a2f5c;
+    --fuchsia: #b0289e;    --fuchsia-soft: #ffd9f6; --fuchsia-on: #4f0a43;
+    --green: #4d8a1f;      --green-soft: #e0f4c7; --green-on: #1f3d08;
+    --radius: 12px;
+    --radius-lg: 28px;
+    --shadow: 0 1px 2px rgba(0,0,0,.08), 0 1px 3px 1px rgba(0,0,0,.05);
+  }
+  body.dark {
+    --bg: #0d1413;
+    --surface: #151e1c;
+    --surface-2: #1c2825;
+    --surface-3: #24332f;
+    --on-surface: #dde5e2;
+    --on-variant: #b8c3bf;
+    --outline: #3f4b47;
+    --primary: #5edbc9;
+    --on-primary: #003731;
+    --primary-container: #005048;
+    --on-primary-container: #9ff2e4;
+    --hn: #ffb27d;
+    --hn-soft: #5c2c0b;
+    --hn-on-soft: #ffdcc6;
+    --tn: #9bd48f;
+    --tn-soft: #1c4420;
+    --tn-on-soft: #c7f2bd;
+    --rss: #c9adff;
+    --rss-soft: #3b2368;
+    --rss-on-soft: #eaddff;
+    --amber: #ffc56b;      --amber-soft: #4a3208; --amber-on: #ffe0ac;
+    --cyan: #7ad9e6;       --cyan-soft: #0b3d44; --cyan-on: #c3f2f8;
+    --blue: #a4c8ff;       --blue-soft: #113a68; --blue-on: #d6e5ff;
+    --fuchsia: #f2a8e4;    --fuchsia-soft: #521346; --fuchsia-on: #ffd9f6;
+    --green: #b6dd77;      --green-soft: #2b4712; --green-on: #dff3bf;
+    --shadow: 0 1px 2px rgba(0,0,0,.5), 0 1px 3px 1px rgba(0,0,0,.35);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--on-surface);
+    line-height: 1.45;
+    transition: background .2s, color .2s;
+  }
+  .page { max-width: 1360px; margin: 0 auto; padding: 24px 20px 80px; }
+  header.hero { padding: 8px 0 20px; }
+  .eyebrow {
+    font-size: 12px; font-weight: 700; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--primary);
+  }
+  h1 {
+    font-family: Sora, Inter, ui-sans-serif, system-ui, sans-serif;
+    font-size: clamp(26px, 4vw, 40px); line-height: 1.15;
+    letter-spacing: -.02em; margin: 8px 0 10px;
+  }
+  .lead { max-width: 820px; color: var(--on-variant); margin: 0; font-size: 15px; }
+  .controls {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+    margin: 18px -20px 24px; padding: 12px 20px;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--outline);
+  }
+  .control-group { display: flex; align-items: center; gap: 6px; }
+  .control-group > span { font-size: 12px; color: var(--on-variant); margin-right: 4px; }
+  .seg {
+    display: inline-flex; background: var(--surface-2);
+    border: 1px solid var(--outline); border-radius: 999px; padding: 2px;
+  }
+  .seg button {
+    border: 0; background: transparent; color: var(--on-variant);
+    font: inherit; font-size: 12px; font-weight: 600;
+    padding: 6px 12px; border-radius: 999px; cursor: pointer;
+  }
+  .seg button.active { background: var(--primary); color: var(--on-primary); }
+  .hint { font-size: 12px; color: var(--on-variant); margin-left: auto; }
+
+  .context {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px; margin-bottom: 28px;
+  }
+  .context-card {
+    background: var(--surface); border: 1px solid var(--outline);
+    border-radius: var(--radius); padding: 14px 16px;
+  }
+  .context-card strong { display: block; font-size: 13px; margin-bottom: 4px; }
+  .context-card span { font-size: 12px; color: var(--on-variant); }
+
+  .variation {
+    background: var(--surface);
+    border: 1px solid var(--outline);
+    border-radius: var(--radius-lg);
+    padding: 22px;
+    margin-bottom: 26px;
+    box-shadow: var(--shadow);
+  }
+  .variation-head {
+    display: flex; flex-wrap: wrap; align-items: flex-start;
+    gap: 12px 18px; margin-bottom: 18px;
+  }
+  .variation-tag {
+    flex: 0 0 auto; width: 42px; height: 42px; border-radius: 14px;
+    display: grid; place-items: center;
+    background: var(--primary-container); color: var(--on-primary-container);
+    font-family: Sora, sans-serif; font-weight: 800; font-size: 18px;
+  }
+  .variation-head h2 {
+    font-family: Sora, sans-serif; font-size: 20px; margin: 0 0 4px;
+    letter-spacing: -.01em;
+  }
+  .variation-head p { margin: 0; color: var(--on-variant); font-size: 13px; max-width: 760px; }
+  .badge-rec {
+    margin-left: auto; align-self: center;
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+    background: var(--primary-container); color: var(--on-primary-container);
+    padding: 6px 10px; border-radius: 999px; white-space: nowrap;
+  }
+  .variation-body {
+    display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 940px) {
+    .variation-body { grid-template-columns: 1fr; }
+  }
+
+  /* ── Mockup device ── */
+  .device-wrap { display: flex; justify-content: center; }
+  .device {
+    width: 100%; max-width: 430px; background: var(--bg);
+    border: 1px solid var(--outline); border-radius: 26px; overflow: hidden;
+    box-shadow: var(--shadow); transition: max-width .2s ease;
+  }
+  body[data-width="tablet"] .device { max-width: 720px; }
+  body[data-width="desktop"] .device { max-width: 980px; }
+
+  .appbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 14px 8px; background: var(--bg);
+  }
+  .appbar h3 {
+    font-family: Sora, sans-serif; font-size: 16px; margin: 0;
+    font-weight: 700; letter-spacing: -.01em;
+  }
+  .appbar-icons { display: flex; gap: 4px; }
+  .icon-btn {
+    width: 32px; height: 32px; border-radius: 50%;
+    display: grid; place-items: center; color: var(--on-variant);
+  }
+  .icon-btn.active { background: var(--primary-container); color: var(--on-primary-container); }
+  .tabs {
+    display: flex; border-bottom: 1px solid var(--outline);
+    padding: 0 8px; gap: 4px; background: var(--bg);
+  }
+  .tab {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 10px 4px 8px; font-size: 12px; font-weight: 700;
+    color: var(--on-variant); border-bottom: 3px solid transparent;
+  }
+  .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+  .tab .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .toolbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 14px; font-size: 11px; color: var(--on-variant);
+  }
+  .toolbar-right { display: flex; align-items: center; gap: 8px; }
+  .sort { display: flex; align-items: center; gap: 4px; font-weight: 600; color: var(--on-surface); }
+
+  .feed { padding: 4px 12px 14px; display: grid; gap: 10px; }
+  body[data-width="tablet"] .feed.grid2,
+  body[data-width="desktop"] .feed.grid2 { grid-template-columns: 1fr 1fr; }
+  body[data-width="desktop"] .feed.grid3 { grid-template-columns: 1fr 1fr 1fr; }
+
+  /* Shared card pieces */
+  .card {
+    background: var(--surface); border: 1px solid var(--outline);
+    border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow);
+  }
+  .card-body { padding: 12px 14px 12px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .between { justify-content: space-between; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 10px; font-weight: 700; padding: 3px 7px;
+    border-radius: 999px; border: 1px solid transparent; white-space: nowrap;
+  }
+  .chip.petrolina { background: var(--amber-soft); color: var(--amber-on); border-color: var(--amber); }
+  .chip.tecnologia { background: var(--blue-soft); color: var(--blue-on); border-color: var(--blue); }
+  .chip.ia { background: var(--fuchsia-soft); color: var(--fuchsia-on); border-color: var(--fuchsia); }
+  .chip.tabnews { background: var(--tn-soft); color: var(--tn-on-soft); border-color: var(--tn); }
+  .chip.hn { background: var(--hn-soft); color: var(--hn-on-soft); border-color: var(--hn); }
+  .chip.brasil { background: var(--green-soft); color: var(--green-on); border-color: var(--green); }
+  .source { font-size: 10px; color: var(--on-variant); font-weight: 600; }
+  .tiny { font-size: 10px; color: var(--on-variant); }
+  .title {
+    font-family: Sora, sans-serif; font-weight: 700; letter-spacing: -.01em;
+    margin: 0; color: var(--on-surface);
+  }
+  .excerpt {
+    margin: 6px 0 0; font-size: 12px; color: var(--on-variant);
+    display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .excerpt.l3 { -webkit-line-clamp: 3; }
+  .excerpt.l4 { -webkit-line-clamp: 4; }
+  .meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 10px; color: var(--on-variant); }
+  .meta .sep { opacity: .6; }
+  .score {
+    display: inline-flex; align-items: center; gap: 2px;
+    font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 8px;
+  }
+  .score.hn { background: var(--hn-soft); color: var(--hn-on-soft); }
+  .score.tabnews { background: var(--tn-soft); color: var(--tn-on-soft); }
+  .score.ai { color: var(--primary); }
+  .btn-ghost {
+    width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+    color: var(--on-variant); flex: 0 0 auto;
+  }
+  .cover {
+    position: relative; background: var(--surface-2);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--on-variant); overflow: hidden;
+  }
+  .cover .ph {
+    width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+  }
+  .cover .img {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(circle at 24% 28%, rgba(255,255,255,.55), transparent 38%),
+      linear-gradient(135deg, #0e7490 0%, #0f766e 45%, #134e4a 100%);
+  }
+  .cover.sunset .img {
+    background:
+      radial-gradient(circle at 75% 22%, rgba(255,236,179,.9) 0 7%, transparent 30%),
+      linear-gradient(160deg, #f59e0b 0%, #dc2626 48%, #7c2d12 100%);
+  }
+  .cover.news .img {
+    background:
+      linear-gradient(120deg, rgba(255,255,255,.18) 0 22%, transparent 22% 100%),
+      linear-gradient(135deg, #1e3a8a 0%, #3730a3 50%, #6d28d9 100%);
+  }
+  .cover.tech .img {
+    background:
+      radial-gradient(circle at 70% 70%, rgba(94,234,212,.55), transparent 40%),
+      linear-gradient(145deg, #0f172a 0%, #1e293b 55%, #0e7490 100%);
+  }
+  .cover-label {
+    position: absolute; bottom: 8px; left: 10px;
+    font-size: 10px; font-weight: 700; color: #fff;
+    background: rgba(0,0,0,.45); padding: 3px 7px; border-radius: 999px;
+    backdrop-filter: blur(4px);
+  }
+
+  /* Variation A — Editorial */
+  .cardA .cover { height: 168px; }
+  .cardA .title { font-size: 15px; line-height: 1.28; }
+  .cardA .card-body { padding: 12px 14px 14px; }
+  .cardA .excerpt { font-size: 12.5px; }
+  .cardA .url-btn { color: var(--primary); font-size: 11px; font-weight: 600; margin-top: 6px; }
+
+  /* Variation B — Compact enriched */
+  .cardB .card-body { padding: 11px 12px 11px 14px; }
+  .cardB .content-row { display: flex; gap: 12px; align-items: flex-start; }
+  .cardB .text-col { flex: 1; min-width: 0; }
+  .cardB .thumb {
+    width: 112px; height: 84px; border-radius: var(--radius);
+    flex: 0 0 auto; overflow: hidden; position: relative;
+  }
+  .cardB .thumb.small { width: 96px; height: 72px; }
+  .cardB .title { font-size: 13.5px; line-height: 1.3; }
+  .cardB .excerpt { font-size: 12px; }
+  .cardB .topline { margin-bottom: 5px; }
+  .cardB .footer { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; }
+  /* HN / TabNews variant inside B */
+  .cardB .score-badge {
+    width: 44px; border-radius: 10px; padding: 5px 0;
+    display: flex; flex-direction: column; align-items: center; gap: 1px;
+    font-size: 10px; font-weight: 800; flex: 0 0 auto;
+  }
+  .cardB .score-badge.hn { background: var(--hn-soft); color: var(--hn-on-soft); border: 1px solid var(--hn); }
+  .cardB .score-badge.tabnews { background: var(--tn-soft); color: var(--tn-on-soft); border: 1px solid var(--tn); }
+
+  /* Variation C — Hero + compact */
+  .cardC-hero .cover { height: 196px; }
+  .cardC-hero .hero-body { padding: 12px 14px 14px; }
+  .cardC-hero .title { font-size: 17px; line-height: 1.25; }
+  .cardC-hero .excerpt { font-size: 12.5px; }
+  .cardC-med .cover { height: 96px; }
+  .cardC-med .title { font-size: 13.5px; line-height: 1.3; }
+  .cardC-med .excerpt { font-size: 11.5px; }
+  .cardC-med .card-body { padding: 10px 12px 12px; }
+  .hero-rank {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 10px; font-weight: 800; color: #fff;
+    background: rgba(0,0,0,.5); padding: 3px 8px; border-radius: 999px;
+    position: absolute; top: 10px; left: 10px; backdrop-filter: blur(4px);
+  }
+  body[data-width="desktop"] .cardC-hero .cover { height: 240px; }
+
+  /* Suggestion panel */
+  .notes {
+    display: grid; gap: 12px;
+  }
+  .note {
+    background: var(--surface-2); border: 1px solid var(--outline);
+    border-radius: var(--radius); padding: 12px 14px;
+  }
+  .note h4 {
+    margin: 0 0 6px; font-size: 12px; text-transform: uppercase;
+    letter-spacing: .05em; color: var(--primary);
+  }
+  .note p, .note li { font-size: 12.5px; color: var(--on-variant); margin: 0; }
+  .note ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+  .note.good h4 { color: var(--tn); }
+  .note.bad h4 { color: var(--amber); }
+  .note code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px; background: var(--surface-3); padding: 1px 4px; border-radius: 4px;
+  }
+
+  .summary {
+    background: var(--primary-container); color: var(--on-primary-container);
+    border-radius: var(--radius-lg); padding: 20px 22px;
+    margin-top: 8px;
+  }
+  .summary h2 { margin: 0 0 8px; font-family: Sora, sans-serif; font-size: 18px; }
+  .summary p, .summary li { font-size: 13px; }
+  .summary ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 5px; }
+  .arrows { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .arrow-btn {
+    text-decoration: none; font-size: 12px; font-weight: 700;
+    color: var(--on-primary-container); border: 1px solid currentColor;
+    padding: 7px 12px; border-radius: 999px;
+  }
+  footer { margin-top: 36px; font-size: 12px; color: var(--on-variant); }
+  @media (max-width: 600px) {
+    .variation { padding: 14px; border-radius: 20px; }
+    .variation-body { gap: 16px; }
+    .hint { display: none; }
+  }
+</style>
+</head>
+<body data-width="compact">
+<div class="page">
+  <header class="hero">
+    <div class="eyebrow">Proposta de design · DL_News</div>
+    <h1>Visualização em cards</h1>
+    <p class="lead">
+      Três variações para uma opção de visualização em cards que mostra um pouco mais da notícia
+      (resumo de 3–4 linhas, capa quando existir, fonte/categoria e metadados), mantendo os tokens do
+      tema, light/dark, os três breakpoints e o princípio de mostrar somente o que já está local —
+      sem rede extra na lista.
+    </p>
+  </header>
+
+  <div class="controls">
+    <div class="control-group">
+      <span>Tema</span>
+      <div class="seg" id="themeSeg">
+        <button class="active" data-theme="light">Claro</button>
+        <button data-theme="dark">Escuro</button>
+      </div>
+    </div>
+    <div class="control-group">
+      <span>Largura</span>
+      <div class="seg" id="widthSeg">
+        <button class="active" data-width-opt="compact">Celular</button>
+        <button data-width-opt="tablet">Tablet</button>
+        <button data-width-opt="desktop">Desktop</button>
+      </div>
+    </div>
+    <div class="hint">Página única, offline · mockups estáticos para decidir a direção</div>
+  </div>
+
+  <section class="context" aria-label="Contexto atual do app">
+    <div class="context-card">
+      <strong>Hoje</strong>
+      <span>HN/TabNews usam cards densos (título + URL + meta); RSS já mostra resumo de 2 linhas e miniatura de 96×72.</span>
+    </div>
+    <div class="context-card">
+      <strong>O que existe localmente</strong>
+      <span>RSS: <code>summary</code>, <code>content</code>, <code>imageUrl</code>. TabNews: <code>body</code>. HN: <code>text</code> (Ask HN). Sem chamada de rede na lista.</span>
+    </div>
+    <div class="context-card">
+      <strong>Onde a opção entra</strong>
+      <span>Botão de alternância na AppBar/toolbar (Lista ⇄ Cards), preferência persistida em <code>app_preferences</code> e sincronizada via CRDT.</span>
+    </div>
+    <div class="context-card">
+      <strong>Regras do projeto</strong>
+      <span>Tokens de <code>AppSpacing</code>/<code>ColorScheme</code>/<code>AppCategoryColors</code>, i18n pt+en, const, alvos de toque ≥ 48dp.</span>
+    </div>
+  </section>
+
+  <!-- ═══════════════════ A ═══════════════════ -->
+  <section class="variation" id="variacao-a">
+    <div class="variation-head">
+      <div class="variation-tag">A</div>
+      <div>
+        <h2>Editorial — capa larga + resumo</h2>
+        <p>Capa 16:9 no topo do card (ou faixa tintada da categoria quando não há imagem), título em até 2 linhas, resumo de 3 linhas e rodapé com meta/ações. Em tablet/desktop vira grade de 2 colunas.</p>
+      </div>
+    </div>
+    <div class="variation-body">
+      <div class="device-wrap">
+        <div class="device">
+          <div class="appbar">
+            <h3>Principais</h3>
+            <div class="appbar-icons">
+              <span class="icon-btn" title="Colar link">⎘</span>
+              <span class="icon-btn" title="Buscar">⌕</span>
+              <span class="icon-btn active" title="Visualização em cards">▦</span>
+            </div>
+          </div>
+          <div class="tabs">
+            <div class="tab"><span class="dot" style="background:var(--hn)"></span>HN</div>
+            <div class="tab"><span class="dot" style="background:var(--tn)"></span>TabNews</div>
+            <div class="tab active"><span class="dot" style="background:var(--rss)"></span>RSS</div>
+          </div>
+          <div class="toolbar">
+            <span>Atualizado há 12min</span>
+            <div class="toolbar-right">
+              <span>Filtrar</span>
+              <span class="sort">Recentes ▾</span>
+            </div>
+          </div>
+          <div class="feed">
+            <article class="card cardA">
+              <div class="cover sunset">
+                <div class="img"></div>
+                <span class="cover-label">Capa da matéria</span>
+              </div>
+              <div class="card-body">
+                <div class="row between">
+                  <div class="row" style="gap:6px">
+                    <span class="chip petrolina">◈ Petrolina</span>
+                    <span class="source">G1 Petrolina</span>
+                  </div>
+                  <div class="row" style="gap:2px">
+                    <span class="tiny">2h atrás</span>
+                    <span class="btn-ghost" title="Salvar">♧</span>
+                  </div>
+                </div>
+                <h4 class="title" style="margin-top:8px">Obra da nova adutora começa na BR-407 e deve ampliar abastecimento em oito bairros</h4>
+                <p class="excerpt l3">Equipes iniciaram a primeira etapa do projeto nesta manhã. A previsão da prefeitura é concluir os serviços até o fim do semestre, com interdições parciais no trânsito.</p>
+                <div class="meta" style="margin-top:9px">
+                  <span>✎ Carlos Britto</span><span class="sep">·</span>
+                  <span>◷ 2h atrás</span><span class="sep">·</span>
+                  <span>♡ Salvar</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="card cardA">
+              <div class="card-body">
+                <div class="row between">
+                  <div class="row" style="gap:6px">
+                    <span class="chip tecnologia">▣ Tecnologia</span>
+                    <span class="source">TabNews</span>
+                  </div>
+                  <div class="row" style="gap:2px">
+                    <span class="tiny">4h atrás</span>
+                    <span class="btn-ghost" title="Favoritar">☆</span>
+                  </div>
+                </div>
+                <h4 class="title" style="margin-top:8px">Nova versão do Flutter melhora desempenho em builds web com WASM</h4>
+                <p class="excerpt l3">A atualização reduz o tamanho do bundle inicial e corrige problemas de renderização em telas grandes. Desenvolvedores relatam ganhos de até 20% no tempo de carregamento.</p>
+                <div class="url-btn">flutter.dev · 4h atrás · 32 comentários</div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+      <aside class="notes">
+        <div class="note">
+          <h4>Como funciona</h4>
+          <p>Capas grandes valorizam matérias com imagem; sem imagem, a faixa usa o tom suave da categoria como placeholder intencional em vez de buraco.</p>
+        </div>
+        <div class="note good">
+          <h4>Prós</h4>
+          <ul>
+            <li>Melhor leitura visual e sensação “revista”.</li>
+            <li>Mostra bastante da notícia (3 linhas + eventual capa).</li>
+            <li>Em tablet/desktop vira grade de 2 colunas e aproveita a largura.</li>
+          </ul>
+        </div>
+        <div class="note bad">
+          <h4>Contras / custo</h4>
+          <ul>
+            <li>Cabe menos notícia por tela no celular (~1,4 card).</li>
+            <li>Capa larga precisa de download maior; off-line continua sem imagem.</li>
+            <li>Mais tokens/estados para imagens ausentes e quebradas.</li>
+          </ul>
+        </div>
+        <div class="note">
+          <h4>Sugestão</h4>
+          <p>Boa como <strong>modo “confortável”</strong> em telas médias/grandes; no celular funciona melhor se a capa tiver altura menor (120–140px).</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ═══════════════════ B ═══════════════════ -->
+  <section class="variation" id="variacao-b">
+    <div class="variation-head">
+      <div class="variation-tag">B</div>
+      <div>
+        <h2>Card compacto enriquecido — o equilíbrio</h2>
+        <p>Mantém a densidade atual, mas troca o resumo de 2 linhas por 3 linhas, miniatura maior à direita (quando houver capa) e agrupa meta/ações no rodapé. Para HN/TabNews, usa o corpo/resumo local quando existe e o mesmo rodapé de meta no lugar da linha de URL solta.</p>
+      </div>
+      <span class="badge-rec">Sugestão principal</span>
+    </div>
+    <div class="variation-body">
+      <div class="device-wrap">
+        <div class="device">
+          <div class="appbar">
+            <h3>Principais</h3>
+            <div class="appbar-icons">
+              <span class="icon-btn" title="Colar link">⎘</span>
+              <span class="icon-btn" title="Buscar">⌕</span>
+              <span class="icon-btn active" title="Visualização em cards">▦</span>
+            </div>
+          </div>
+          <div class="tabs">
+            <div class="tab"><span class="dot" style="background:var(--hn)"></span>HN</div>
+            <div class="tab"><span class="dot" style="background:var(--tn)"></span>TabNews</div>
+            <div class="tab active"><span class="dot" style="background:var(--rss)"></span>RSS</div>
+          </div>
+          <div class="toolbar">
+            <span>Atualizado há 12min</span>
+            <div class="toolbar-right">
+              <span>Filtrar</span>
+              <span class="sort">Recentes ▾</span>
+            </div>
+          </div>
+          <div class="feed">
+            <article class="card cardB">
+              <div class="card-body">
+                <div class="row between topline">
+                  <div class="row" style="gap:6px; min-width:0">
+                    <span class="chip petrolina">◈ Petrolina</span>
+                    <span class="source">G1 Petrolina</span>
+                  </div>
+                  <span class="tiny">2h atrás</span>
+                </div>
+                <div class="content-row">
+                  <div class="text-col">
+                    <h4 class="title">Obra da nova adutora começa na BR-407 e deve ampliar abastecimento em oito bairros</h4>
+                    <p class="excerpt l3">Equipes iniciaram a primeira etapa do projeto nesta manhã. A previsão da prefeitura é concluir os serviços até o fim do semestre, com interdições parciais no trânsito.</p>
+                  </div>
+                  <div class="thumb cover sunset"><div class="img"></div></div>
+                </div>
+                <div class="footer">
+                  <div class="meta"><span>✎ Carlos Britto</span><span class="sep">·</span><span>◷ 2h</span></div>
+                  <span class="btn-ghost" title="Salvar">♧</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="card cardB">
+              <div class="card-body">
+                <div class="row between topline">
+                  <div class="row" style="gap:6px; min-width:0">
+                    <span class="chip tecnologia">▣ Tecnologia</span>
+                    <span class="source">TabNews</span>
+                  </div>
+                  <span class="tiny">4h atrás</span>
+                </div>
+                <div class="content-row">
+                  <div class="score-badge tabnews"><span>🪙</span><span>128</span></div>
+                  <div class="text-col">
+                    <h4 class="title">Nova versão do Flutter melhora desempenho em builds web com WASM</h4>
+                    <p class="excerpt l3">A atualização reduz o tamanho do bundle inicial e corrige problemas de renderização em telas grandes. Desenvolvedores relatam ganhos de até 20% no tempo de carregamento.</p>
+                  </div>
+                </div>
+                <div class="footer">
+                  <div class="meta"><span>✎ @devlocal</span><span class="sep">·</span><span>◷ 4h</span><span class="sep">·</span><span>◌ 32 comentários</span></div>
+                  <span class="btn-ghost" title="Favoritar">☆</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="card cardB">
+              <div class="card-body">
+                <div class="row between topline">
+                  <div class="row" style="gap:6px; min-width:0">
+                    <span class="chip hn">▲ Hacker News</span>
+                    <span class="source">news.ycombinator.com</span>
+                  </div>
+                  <span class="tiny">5h atrás</span>
+                </div>
+                <div class="content-row">
+                  <div class="score-badge hn"><span>▲</span><span>412</span></div>
+                  <div class="text-col">
+                    <h4 class="title">Show HN: Uma biblioteca local-first para sincronizar notas sem servidor</h4>
+                    <p class="excerpt l3">Ask HN / posts de texto mostram o início do corpo; links externos sem resumo mostram só o domínio e os metadados.</p>
+                  </div>
+                </div>
+                <div class="footer">
+                  <div class="meta"><span>✎ pg</span><span class="sep">·</span><span>◷ 5h</span><span class="sep">·</span><span>◌ 87 comentários</span></div>
+                  <span class="btn-ghost" title="Favoritar">☆</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+      <aside class="notes">
+        <div class="note">
+          <h4>Como funciona</h4>
+          <p>É uma evolução direta dos tiles atuais: o título, o resumo e a miniatura continuam no mesmo lugar, com mais uma linha de resumo e rodapé consistente entre HN, TabNews e RSS.</p>
+        </div>
+        <div class="note good">
+          <h4>Prós</h4>
+          <ul>
+            <li>Mostra mais da notícia sem perder densidade.</li>
+            <li>Funciona bem com e sem capa (miniatura 112×84 ou 96×72).</li>
+            <li>Baixo custo de implementação e ótima paridade compact/tablet/desktop.</li>
+            <li>Mantém todos os alvos de toque e ações (salvar/favoritar, menu longo).</li>
+          </ul>
+        </div>
+        <div class="note bad">
+          <h4>Contras / custo</h4>
+          <ul>
+            <li>Menos “impacto visual” que A/C; ainda é uma lista de cards.</li>
+            <li>Exige contratos de resumo por fonte (RSS summary/content, TabNews body, HN text).</li>
+          </ul>
+        </div>
+        <div class="note">
+          <h4>Sugestão</h4>
+          <p>Usar como <strong>padrão do modo Cards</strong>. Ganha capa larga no expanded se quiser um híbrido com A, mas o layout base é este.</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ═══════════════════ C ═══════════════════ -->
+  <section class="variation" id="variacao-c">
+    <div class="variation-head">
+      <div class="variation-tag">C</div>
+      <div>
+        <h2>Destaque + cards médios — ritmo visual</h2>
+        <p>O primeiro item do dia vira um card hero com capa grande, resumo de 4 linhas e ações; os demais ficam em cards médios com capa curta. Em tablet/desktop os cards médios entram em grade de 2–3 colunas.</p>
+      </div>
+    </div>
+    <div class="variation-body">
+      <div class="device-wrap">
+        <div class="device">
+          <div class="appbar">
+            <h3>Principais</h3>
+            <div class="appbar-icons">
+              <span class="icon-btn" title="Colar link">⎘</span>
+              <span class="icon-btn" title="Buscar">⌕</span>
+              <span class="icon-btn active" title="Visualização em cards">▦</span>
+            </div>
+          </div>
+          <div class="tabs">
+            <div class="tab"><span class="dot" style="background:var(--hn)"></span>HN</div>
+            <div class="tab"><span class="dot" style="background:var(--tn)"></span>TabNews</div>
+            <div class="tab active"><span class="dot" style="background:var(--rss)"></span>RSS</div>
+          </div>
+          <div class="toolbar">
+            <span>Atualizado há 12min</span>
+            <div class="toolbar-right">
+              <span>Filtrar</span>
+              <span class="sort">Recentes ▾</span>
+            </div>
+          </div>
+          <div class="feed grid2">
+            <article class="card cardC-hero" style="grid-column:1/-1">
+              <div class="cover news">
+                <div class="img"></div>
+                <span class="hero-rank">★ Destaque do dia</span>
+                <span class="cover-label">G1 Petrolina · 2h atrás</span>
+              </div>
+              <div class="hero-body">
+                <div class="row" style="gap:6px">
+                  <span class="chip petrolina">◈ Petrolina</span>
+                  <span class="chip ia">✦ Resumo IA</span>
+                </div>
+                <h4 class="title" style="margin-top:8px">Obra da nova adutora começa na BR-407 e deve ampliar abastecimento em oito bairros</h4>
+                <p class="excerpt l4">Equipes iniciaram a primeira etapa do projeto nesta manhã, com máquinas atuando em dois trechos da rodovia. Segundo a prefeitura, a obra deve concluir os serviços até o fim do semestre e reduzir em cerca de 30% a falta de água nos bairros atendidos.</p>
+                <div class="row between" style="margin-top:10px">
+                  <div class="meta"><span>✎ Carlos Britto</span><span class="sep">·</span><span>◷ 2h</span></div>
+                  <span class="btn-ghost" title="Salvar">♧</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="card cardC-med">
+              <div class="cover tech"><div class="img"></div></div>
+              <div class="card-body">
+                <span class="chip tecnologia">▣ Tecnologia</span>
+                <h4 class="title" style="margin-top:6px">Nova versão do Flutter melhora desempenho em builds web</h4>
+                <p class="excerpt l3">A atualização reduz o bundle inicial e corrige renderização em telas grandes.</p>
+                <div class="meta" style="margin-top:8px"><span>TabNews</span><span class="sep">·</span><span>4h</span></div>
+              </div>
+            </article>
+
+            <article class="card cardC-med">
+              <div class="cover" style="height:96px"><div class="ph" style="background:var(--amber-soft);color:var(--amber-on)">sem capa · Petrolina</div></div>
+              <div class="card-body">
+                <span class="chip petrolina">◈ Petrolina</span>
+                <h4 class="title" style="margin-top:6px">Feira de agricultura familiar reúne produtores no centro</h4>
+                <p class="excerpt l3">Evento segue até domingo com exposição de produtos e rodas de conversa.</p>
+                <div class="meta" style="margin-top:8px"><span>Waldiney Passos</span><span class="sep">·</span><span>6h</span></div>
+              </div>
+            </article>
+
+            <article class="card cardC-med" style="grid-column:1/-1">
+              <div class="card-body">
+                <div class="content-row" style="display:flex; gap:10px; align-items:flex-start">
+                  <div class="score-badge hn" style="width:44px;border-radius:10px;padding:5px 0;display:flex;flex-direction:column;align-items:center;font-size:10px;font-weight:800;background:var(--hn-soft);color:var(--hn-on-soft);border:1px solid var(--hn)"><span>▲</span><span>412</span></div>
+                  <div style="flex:1;min-width:0">
+                    <span class="chip hn">▲ Hacker News</span>
+                    <h4 class="title" style="margin-top:6px">Show HN: biblioteca local-first para sincronizar notas sem servidor</h4>
+                    <p class="excerpt l3">Ask HN / posts de texto mostram o início do corpo; links externos sem resumo mostram o domínio e metadados.</p>
+                    <div class="meta" style="margin-top:8px"><span>✎ pg</span><span class="sep">·</span><span>◷ 5h</span><span class="sep">·</span><span>◌ 87 comentários</span></div>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+      <aside class="notes">
+        <div class="note">
+          <h4>Como funciona</h4>
+          <p>O primeiro item do feed (respeitando prioridade/ordenação atuais) ganha destaque com capa e resumo de 4 linhas; os seguintes ficam em cards médios. A grade só aparece em tablet/desktop.</p>
+        </div>
+        <div class="note good">
+          <h4>Prós</h4>
+          <ul>
+            <li>Dá hierarquia e ritmo; o feed não fica monótono.</li>
+            <li>Ótimo aproveitamento em tablet/desktop com 2–3 colunas.</li>
+            <li>Combina bem com o briefing da IA e com o destaque de regras.</li>
+          </ul>
+        </div>
+        <div class="note bad">
+          <h4>Contras / custo</h4>
+          <ul>
+            <li>Mais complexo: hero + médio + grade + fallback sem capa.</li>
+            <li>O “destaque do dia” pode mudar a cada pull-to-refresh/ordenação.</li>
+            <li>Sem imagem, o hero precisa de um fallback muito bem resolvido.</li>
+          </ul>
+        </div>
+        <div class="note">
+          <h4>Sugestão</h4>
+          <p>Interessante como <strong>segunda etapa</strong> ou para o briefing/edição IA; para a primeira entrega, o custo/benefício de B é melhor.</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="summary">
+    <h2>Recomendação</h2>
+    <p>
+      Implementar <strong>B (card compacto enriquecido)</strong> como modo “Cards”, com as seguintes decisões sugeridas:
+    </p>
+    <ul>
+      <li><strong>Alternância:</strong> botão de ícone na AppBar das três abas (lista ⇄ cards), acessível por tooltip e com estado selecionado; em Configurações → Aparência também pode haver a preferência textual.</li>
+      <li><strong>Persistência:</strong> nova coluna em <code>app_preferences</code> (schema v18) para sincronizar via CRDT — o usuário escolhe uma vez e vale nos dispositivos.</li>
+      <li><strong>Conteúdo:</strong> resumo de 3 linhas a partir do que já existe localmente — RSS <code>summary</code> (ou resposta da IA quando houver), TabNews <code>body</code>, HN <code>text</code>; sem resumo local, mantém título + URL/domínio + meta. Nenhuma rede extra na lista.</li>
+      <li><strong>Capas:</strong> miniatura à direita quando <code>imageUrl != null</code> (RSS); sem capa, o texto ocupa a largura toda (sem placeholder vazio).</li>
+      <li><strong>Responsivo:</strong> compact/medium = lista de cards em 1 coluna; expanded pode usar 2 colunas com largura máxima, mantendo o mesmo card.</li>
+      <li><strong>Acessibilidade:</strong> light/dark, foco visível, alvos ≥ 48dp, i18n pt/en em chaves novas (<code>viewCards</code>, <code>viewList</code>, etc.), e um widget test por breakpoint.</li>
+    </ul>
+    <div class="arrows">
+      <a class="arrow-btn" href="#variacao-a">Ver A</a>
+      <a class="arrow-btn" href="#variacao-b">Ver B</a>
+      <a class="arrow-btn" href="#variacao-c">Ver C</a>
+    </div>
+  </section>
+
+  <footer>
+    Mockup estático e offline · Cores aproximadas dos tokens OKLCH/M3 do app (tema teal padrão) ·
+    Fonte: análise de <code>app/lib/ui/screens/</code> e <code>knowledge/concepts/</code>.
+  </footer>
+</div>
+
+<script>
+  const themeSeg = document.getElementById('themeSeg');
+  const widthSeg = document.getElementById('widthSeg');
+  themeSeg.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    themeSeg.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.body.classList.toggle('dark', btn.dataset.theme === 'dark');
+  });
+  widthSeg.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    widthSeg.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.body.dataset.width = btn.dataset.widthOpt;
+  });
+</script>
+</body>
+</html>

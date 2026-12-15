@@ -145,6 +145,26 @@ Decisões de domínio que surgiram do grilling (ver `log.md` 2026-07-16):
   (distinção de cores, contraste AA de `onColor`/`onSoft`, `depthColors`);
   `app/test/ui/theme/components_test.dart` (`AppRadioGroup`, `AppSwitch`).
 
+## Visualização em cards (2026-12-14, schema v18)
+
+- Preferência `FeedViewMode { list, cards }` em `FeedSourceSettings`
+  (`app_preferences.feed_view_mode`, padrão `list`, sincronizada via CRDT).
+  Alternância pelo ícone na AppBar de `StoriesScreen` (todas as abas
+  HN/TabNews/RSS) e por `AppRadioGroup` em Configurações → Aparência.
+- Modo **cards — variação B "card compacto enriquecido"**: mantém a densidade
+  e o layout dos tiles atuais, mas mostra resumo de **3 linhas** (2 no modo
+  lista), miniatura maior à direita no RSS (112×84 quando há capa; sem capa o
+  texto ocupa a largura toda) e rodapé de meta/ação consistente. `StoryTile`,
+  `TabNewsPostTile` e `RssItemTile` aceitam `viewMode` com default `list`
+  (Favoritos continua em lista).
+- **Somente dados locais, sem rede extra na lista**: trecho RSS vem de
+  `summary` (fallback `content`), TabNews de `body` via `stripMarkdown`, HN de
+  `text` (Ask HN) via `stripHtml`; sem resumo local fica título + URL/domínio
+  + meta. Capas RSS continuam `imageUrl` já agregado.
+- Testes: `app/test/data/local/feed_source_local_repository_test.dart` e
+  `app/test/ui/feed_view_mode_test.dart` (breakpoints/light-dark/locales).
+
 Relacionado: [theming.md](theming.md) (tokens base, Material You),
 [ui-adaptive.md](ui-adaptive.md) (breakpoints/navegação),
+[rss-feeds.md](rss-feeds.md) (capas e resumos RSS),
 [testing.md](testing.md).

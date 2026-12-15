@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import '../../../domain/feed_source_settings.dart';
 import '../../../domain/hn/hn_providers.dart';
 import '../../../domain/hn/story_state_controller.dart';
 import '../../../domain/tabnews/post.dart';
+import '../../../domain/tts/sentences.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../../domain/search/search_hit.dart';
 import '../../widgets/rule_highlight.dart';
@@ -13,16 +14,25 @@ import '../../widgets/duplicate_badge.dart';
 import '../collections/collections_ui.dart';
 import '../../theme/app_category_colors.dart';
 import '../../theme/app_spacing.dart';
+import '../../widgets/open_link.dart';
 
 class TabNewsPostTile extends ConsumerWidget {
-  const TabNewsPostTile({super.key, required this.post});
+  const TabNewsPostTile({
+    super.key,
+    required this.post,
+    this.viewMode = FeedViewMode.list,
+  });
 
   final TabNewsPost post;
+  final FeedViewMode viewMode;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final spacing = context.spacing;
+    final isCards = viewMode == FeedViewMode.cards;
+    final snippet =
+        isCards && post.body != null ? stripMarkdown(post.body!).trim() : '';
     final storyIdStr = 'tn:${post.ownerUsername}/${post.slug}';
     final isRead = ref.watch(readIdsProvider.select(
       (async) => async.asData?.value.contains(storyIdStr) ?? false,
@@ -86,10 +96,7 @@ class TabNewsPostTile extends ConsumerWidget {
                       ),
                       if (post.sourceUrl != null)
                         TextButton(
-                          onPressed: () => launchUrl(
-                            Uri.parse(post.sourceUrl!),
-                            mode: LaunchMode.externalApplication,
-                          ),
+                          onPressed: () => openLink(context, post.sourceUrl!),
                           style: TextButton.styleFrom(
                             padding: EdgeInsets.zero,
                             visualDensity: VisualDensity.compact,
@@ -105,6 +112,17 @@ class TabNewsPostTile extends ConsumerWidget {
                         )
                       else
                         const SizedBox.shrink(),
+                      if (snippet.isNotEmpty) ...[
+                        SizedBox(height: spacing.xs),
+                        Text(
+                          snippet,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                       SizedBox(height: spacing.sm),
                       _TabNewsMetaRow(
                         author: post.ownerUsername,

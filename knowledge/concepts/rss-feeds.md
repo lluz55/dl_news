@@ -66,3 +66,25 @@ versão. Sem telemetria. Cores por categoria vêm de `AppCategoryColors`
 - Resumo/priorização por LLM: ver [llm-summaries.md](llm-summaries.md).
 - Sync de `rss_articles` via Nostr depende da Fase 4 ([sync.md](sync.md));
   ao entrar, avaliar sincronizar só os salvos (conteúdo pode ser grande).
+
+## Fontes, filtros, capas e prioridade (2026-12-14, schema v17)
+
+- **Fontes padrão** podem ser desativadas, removidas e restauradas
+  (`app_preferences.rss_sources`, por URL). O que já está no store só é
+  escondido (`hiddenSources`), não apagado.
+- **Filtro de temas** aceita várias categorias (`rssFilterProvider`, só em
+  memória). **Ver primeiro** (`app_preferences.rss_priority`): palavras-chave e
+  categorias em ordem; em "Recentes" vale dentro de cada dia.
+- **Ordenações**: sem notas da IA e sem ranking treinado (3 positivos e 3
+  negativos), "Relevantes"/"Para você" ficam iguais a "Recentes" — a UI avisa.
+- **Capas** (`rss_articles.image_url`): do feed (`media:*`, `enclosure`,
+  `<img>`); senão `og:image` da matéria, em segundo plano após a agregação
+  (até 40 por vez; `''` = procurada e não encontrada). Google News fica sem.
+- **Fontes regionais** verificadas em 2026-12-14: G1 Petrolina, Carlos Britto,
+  Waldiney Passos, Petrolina em Foco, Preto no Branco (RSS) e os canais
+  PetrolinaNews, Divulga Petrolina, redeGN e Portal Spy (RSS público do
+  YouTube). Canal por `@nome` é resolvido lendo o `channel_id` da página.
+- **Instagram fica de fora**: não há RSS público e não implementamos coleta
+  por scraping. LLM não resolve: o problema é acesso, não extração.
+- **Navegador**: `openLink` usa o navegador interno (Custom Tabs/Safari View);
+  em desktop/Web abre fora e explica o motivo, com detalhes técnicos.

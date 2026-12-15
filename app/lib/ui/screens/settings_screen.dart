@@ -400,6 +400,10 @@ class _AppearanceSheetContent extends ConsumerWidget {
     final themeSettings = ref.watch(themeSettingsProvider).asData?.value ??
         ThemeSettings.defaults;
     final themeSettingsRepo = ref.read(themeSettingsRepositoryProvider);
+    final feedSourceSettings =
+        ref.watch(feedSourceSettingsProvider).asData?.value ??
+            FeedSourceSettings.defaults;
+    final feedSourceRepo = ref.read(feedSourceRepositoryProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -422,6 +426,28 @@ class _AppearanceSheetContent extends ConsumerWidget {
               value: ThemeMode.dark,
               icon: Icons.dark_mode_outlined,
               label: l10n.settingsThemeModeDark,
+            ),
+          ],
+        ),
+        SizedBox(height: spacing.md),
+        Text(
+          l10n.settingsFeedViewLabel,
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        SizedBox(height: spacing.sm),
+        AppRadioGroup<FeedViewMode>(
+          value: feedSourceSettings.viewMode,
+          onChanged: (mode) => feedSourceRepo.setViewMode(mode),
+          options: [
+            AppRadioOption(
+              value: FeedViewMode.list,
+              icon: Icons.view_list_outlined,
+              label: l10n.feedViewList,
+            ),
+            AppRadioOption(
+              value: FeedViewMode.cards,
+              icon: Icons.grid_view_outlined,
+              label: l10n.feedViewCards,
             ),
           ],
         ),

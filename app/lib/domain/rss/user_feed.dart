@@ -108,6 +108,26 @@ class FeedPresets {
         'YouTube $id', FeedKind.youtube);
   }
 
+  /// `@canal` ou URL de canal sem o id: página a consultar para achar o
+  /// `channel_id` (ver [youtubeChannelId]). `null` se não parecer um canal.
+  static String? youtubeChannelPage(String input) {
+    final s = input.trim();
+    if (RegExp(r'^@[\w.\-]+$').hasMatch(s)) return 'https://www.youtube.com/$s';
+    final uri = Uri.tryParse(s.startsWith('http') ? s : 'https://$s');
+    if (uri == null ||
+        !const ['youtube.com', 'www.youtube.com', 'm.youtube.com']
+            .contains(uri.host)) {
+      return null;
+    }
+    return uri.pathSegments.isEmpty
+        ? null
+        : uri.replace(scheme: 'https').toString();
+  }
+
+  /// Extrai o id do canal do HTML da página do canal.
+  static String? youtubeChannelId(String html) =>
+      RegExp(r'channel_id=(UC[A-Za-z0-9_\-]{22})').firstMatch(html)?.group(1);
+
   /// URL direta do feed de podcast.
   static FeedSpec? podcast(String url) {
     final uri = Uri.tryParse(url.trim());

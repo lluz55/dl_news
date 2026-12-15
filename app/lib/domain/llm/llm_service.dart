@@ -41,6 +41,12 @@ class LlmService {
         jsonMode: json,
       );
 
+  /// Modelos publicados pelo provedor configurado. Lança [LlmException].
+  Future<List<String>> listModels() async => client.listModels(
+        baseUrl: (await settings()).baseUrl,
+        apiKey: await apiKey(),
+      );
+
   /// Testa credenciais com um pedido mínimo. Lança [LlmException].
   Future<void> testConnection() async {
     final s = await settings();

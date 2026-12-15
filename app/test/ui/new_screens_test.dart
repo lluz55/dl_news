@@ -69,6 +69,10 @@ void main() {
               dark: dark,
               locale: dark ? const Locale('pt') : const Locale('en'));
           await tester.pump(const Duration(milliseconds: 100));
+          // Deixa as consultas iniciais ao banco terminarem antes do close.
+          await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 50)));
+          await tester.pump();
           expect(tester.takeException(), isNull);
           expect(find.byType(Scaffold), findsOneWidget);
         });

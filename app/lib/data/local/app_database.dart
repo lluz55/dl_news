@@ -22,7 +22,7 @@ class AppDatabase {
   final SqlCrdt crdt;
   final Future<void> Function() _close;
 
-  static const _schemaVersion = 16;
+  static const _schemaVersion = 18;
 
   // `db` é `dynamic` de propósito: o tipo exato do executor passado por
   // `SqliteCrdt.open`/`openInMemory` (`onCreate`) depende da versão
@@ -85,6 +85,8 @@ class AppDatabase {
   /// score mínimo) — preferência do usuário, sincroniza via CRDT.
   /// v7→v8: agregação RSS agendada (manhã/noite) + `rss_articles` (itens
   /// agregados, conteúdo extraído para leitura no app e flag `saved`).
+  /// v17→v18: preferência de visualização do feed (lista/cards) em
+  /// `app_preferences.feed_view_mode`.
   static Future<void> _onUpgrade(dynamic db, int from, int to) async {
     if (from < 2) await _createAppPreferencesTable(db);
     if (from < 3) await _addFeedSourceColumns(db);
@@ -101,6 +103,8 @@ class AppDatabase {
     if (from < 14) await _createCollectionsTables(db);
     if (from < 15) await _addSharedColumn(db);
     if (from < 16) await _addTtsColumns(db);
+    if (from < 17) await _addSourceAndImageColumns(db);
+    if (from < 18) await _addFeedViewModeColumn(db);
   }
 
   static Future<void> _addRssScheduleAndArticles(dynamic db) async {
@@ -136,9 +140,18 @@ class AppDatabase {
         media_url TEXT,
         media_type TEXT,
         duration_seconds INTEGER,
-        shared INTEGER NOT NULL DEFAULT 0
+        shared INTEGER NOT NULL DEFAULT 0,
+        image_url TEXT
       )
     ''');
+  }
+
+  /// v16→v17: capa dos itens RSS, estado das fontes (desativadas/removidas)
+  /// e prioridade de temas.
+  static Future<void> _addSourceAndImageColumns(dynamic db) async {
+    await _tryAddColumn(db, 'rss_articles', 'image_url TEXT');
+    await _tryAddColumn(db, 'app_preferences', 'rss_sources TEXT');
+    await _tryAddColumn(db, 'app_preferences', 'rss_priority TEXT');
   }
 
   static Future<void> _addTtsColumns(dynamic db) async {
@@ -294,6 +307,13 @@ class AppDatabase {
     );
   }
 
+  static Future<void> _addFeedViewModeColumn(dynamic db) async {
+    await db.execute(
+      "ALTER TABLE app_preferences ADD COLUMN feed_view_mode "
+      "TEXT NOT NULL DEFAULT 'list'",
+    );
+  }
+
   static Future<void> _createAppPreferencesTable(dynamic db) async {
     await db.execute('''
       CREATE TABLE IF NOT EXISTS app_preferences (
@@ -305,6 +325,7 @@ class AppDatabase {
         use_high_contrast INTEGER NOT NULL DEFAULT 0,
         feed_source TEXT NOT NULL DEFAULT 'hn',
         onboarding_completed INTEGER NOT NULL DEFAULT 0,
+        feed_view_mode TEXT NOT NULL DEFAULT 'list',
         reader_font_size REAL NOT NULL DEFAULT 16.0,
         reader_mono_font INTEGER NOT NULL DEFAULT 0,
         rss_categories TEXT,
@@ -323,7 +344,9 @@ class AppDatabase {
         tts_engine TEXT NOT NULL DEFAULT 'system',
         tts_voice INTEGER NOT NULL DEFAULT 42,
         tts_speed REAL NOT NULL DEFAULT 1.0,
-        tts_kokoro_ack INTEGER NOT NULL DEFAULT 0
+        tts_kokoro_ack INTEGER NOT NULL DEFAULT 0,
+        rss_sources TEXT,
+        rss_priority TEXT
       )
     ''');
   }

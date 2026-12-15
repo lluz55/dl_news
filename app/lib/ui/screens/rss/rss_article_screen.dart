@@ -1,8 +1,8 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../data/providers.dart';
 import '../../../domain/llm/llm_providers.dart';
@@ -17,6 +17,9 @@ import '../../widgets/read_tracking_scope.dart';
 import '../../widgets/podcast_player.dart';
 import '../../widgets/tts_mini_player.dart';
 import '../../widgets/safe_markdown_body.dart';
+import '../../widgets/explain_dialog.dart';
+import '../../widgets/open_link.dart';
+import '../../widgets/remote_image.dart';
 import '../collections/collections_ui.dart';
 import '../../theme/app_spacing.dart';
 import 'rss_item_tile.dart';
@@ -57,7 +60,8 @@ class RssArticleScreen extends ConsumerWidget {
                       item.title,
                       ref
                               .read(rssArticleContentProvider(item.id))
-                              .valueOrNull ??
+                              .valueOrNull
+                              ?.text ??
                           item.content ??
                           item.summary ??
                           '',
@@ -78,7 +82,7 @@ class RssArticleScreen extends ConsumerWidget {
             IconButton(
               tooltip: l10n.rssOpenInBrowser,
               icon: const Icon(Icons.open_in_browser),
-              onPressed: () => _openExternal(item.link),
+              onPressed: () => openLink(context, item.link),
             ),
           ],
         ],
@@ -93,11 +97,6 @@ class RssArticleScreen extends ConsumerWidget {
     );
   }
 }
-
-Future<void> _openExternal(String link) => launchUrl(
-      Uri.parse(link),
-      mode: LaunchMode.externalApplication,
-    );
 
 class _ArticleBody extends ConsumerWidget {
   const _ArticleBody({required this.item});
@@ -119,13 +118,13 @@ class _ArticleBody extends ConsumerWidget {
     final contentAsync = ref.watch(rssArticleContentProvider(item.id));
 
     Widget content = contentAsync.when(
-      data: (text) => text == null
-          ? _Fallback(item: item, style: bodyStyle)
+      data: (result) => result.text == null
+          ? _Fallback(item: item, style: bodyStyle, result: result)
           : SelectionArea(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final p in text.split('\n\n'))
+                  for (final p in result.text!.split('\n\n'))
                     Padding(
                       padding: EdgeInsets.only(bottom: spacing.md),
                       child: Text(p, style: bodyStyle),
@@ -133,7 +132,11 @@ class _ArticleBody extends ConsumerWidget {
                 ],
               ),
             ),
-      error: (_, __) => _Fallback(item: item, style: bodyStyle),
+      error: (e, _) => _Fallback(
+        item: item,
+        style: bodyStyle,
+        result: ArticleContent.failed(ArticleFailure.network, '$e'),
+      ),
       loading: () => Padding(
         padding: EdgeInsets.symmetric(vertical: spacing.xl),
         child: Row(
@@ -195,10 +198,15 @@ class _ArticleBody extends ConsumerWidget {
 }
 
 class _Fallback extends StatelessWidget {
-  const _Fallback({required this.item, required this.style});
+  const _Fallback({
+    required this.item,
+    required this.style,
+    required this.result,
+  });
 
   final RssItem item;
   final TextStyle? style;
+  final ArticleContent result;
 
   @override
   Widget build(BuildContext context) {
@@ -212,11 +220,35 @@ class _Fallback extends StatelessWidget {
           color: theme.colorScheme.secondaryContainer,
           child: Padding(
             padding: EdgeInsets.all(spacing.md),
-            child: Text(
-              l10n.rssArticleUnavailable,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSecondaryContainer,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.rssArticleUnavailable,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSecondaryContainer,
+                  ),
+                ),
+                SizedBox(height: spacing.sm),
+                Text(
+                  switch (result.failure) {
+                    ArticleFailure.youtube => l10n.articleWhyYoutube,
+                    ArticleFailure.googleNews => l10n.articleWhyGoogleNews,
+                    ArticleFailure.http => l10n.articleWhyHttp,
+                    ArticleFailure.network =>
+                      kIsWeb ? l10n.articleWhyCors : l10n.articleWhyNetwork,
+                    ArticleFailure.noText || null => l10n.articleWhyNoText,
+                  },
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSecondaryContainer,
+                  ),
+                ),
+                TechnicalDetails([
+                  'URL: ${item.link}',
+                  'reason: ${result.failure?.name}',
+                  if (result.detail != null) result.detail!,
+                ].join('\n')),
+              ],
             ),
           ),
         ),
@@ -226,10 +258,10 @@ class _Fallback extends StatelessWidget {
         ],
         SizedBox(height: spacing.lg),
         FilledButton.icon(
-          onPressed: () => _openExternal(item.link),
+          onPressed: () => openLink(context, item.link),
           icon: const Icon(Icons.open_in_browser),
           label: Text(
-            item.isYoutube ? l10n.rssWatchOnYoutube : l10n.rssOpenInBrowser,
+            item.isYoutube ? l10n.rssWatchOnYoutube : l10n.rssOpenArticle,
           ),
         ),
       ],
@@ -247,7 +279,16 @@ class _OfflineImages extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final paths =
         ref.watch(offlineImagesProvider(articleId)).valueOrNull ?? const [];
-    if (paths.isEmpty) return const SizedBox.shrink();
+    if (paths.isEmpty) {
+      final url = ref.watch(rssItemProvider(articleId)).valueOrNull?.imageUrl;
+      if (url == null) return const SizedBox.shrink();
+      return RemoteImage(
+        url,
+        width: double.infinity,
+        height: 220,
+        padding: EdgeInsets.only(bottom: context.spacing.md),
+      );
+    }
     final spacing = context.spacing;
     return Padding(
       padding: EdgeInsets.only(bottom: spacing.md),
@@ -277,7 +318,7 @@ class _AiSummaryCard extends ConsumerStatefulWidget {
   const _AiSummaryCard({required this.item, required this.contentAsync});
 
   final RssItem item;
-  final AsyncValue<String?> contentAsync;
+  final AsyncValue<ArticleContent> contentAsync;
 
   @override
   ConsumerState<_AiSummaryCard> createState() => _AiSummaryCardState();
@@ -293,7 +334,7 @@ class _AiSummaryCardState extends ConsumerState<_AiSummaryCard> {
       _failed = false;
     });
     try {
-      final text = widget.contentAsync.valueOrNull ??
+      final text = widget.contentAsync.valueOrNull?.text ??
           widget.item.summary ??
           widget.item.title;
       await ref.read(llmServiceProvider).summarizeArticle(

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../data/providers.dart';
 import '../../../domain/reader_settings.dart';
 import '../../../domain/tabnews/comment.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../widgets/safe_markdown_body.dart';
+import '../../widgets/open_link.dart';
 
 const _depthColors = <Color>[
   Color(0xFF4CAF50),
@@ -157,10 +157,7 @@ class _CommentBodyState extends State<_CommentBody> {
                       selectable: true,
                       onTapLink: (text, href, title) {
                         if (href != null) {
-                          launchUrl(
-                            Uri.parse(href),
-                            mode: LaunchMode.externalApplication,
-                          );
+                          openLink(context, href);
                         }
                       },
                       styleSheet: MarkdownStyleSheet(

@@ -3,11 +3,11 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/tts/linux_audio_backend.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../theme/app_spacing.dart';
+import '../widgets/open_link.dart';
 
 String _fmt(Duration d) {
   final h = d.inHours;
@@ -83,10 +83,7 @@ class _PodcastPlayerState extends State<PodcastPlayer> {
       return Align(
         alignment: Alignment.centerLeft,
         child: FilledButton.icon(
-          onPressed: () => launchUrl(
-            Uri.parse(widget.url),
-            mode: LaunchMode.externalApplication,
-          ),
+          onPressed: () => openLink(context, widget.url),
           icon: const Icon(Icons.headphones),
           label: Text(l10n.podcastOpenExternal),
         ),

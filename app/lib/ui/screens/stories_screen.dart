@@ -6,8 +6,8 @@ import 'package:go_router/go_router.dart';
 import '../../data/providers.dart';
 import '../../domain/feed_source_settings.dart';
 import '../../domain/hn/hn_providers.dart';
-import '../../domain/rss/rss_category.dart';
 import '../../domain/rss/rss_providers.dart';
+import '../../data/local/llm_notes_repository.dart';
 import '../../domain/llm/llm_providers.dart';
 import '../../domain/rss/rss_settings.dart';
 import '../../domain/rss/rss_sort.dart';
@@ -21,6 +21,7 @@ import '../widgets/safe_markdown_body.dart';
 import '../share_binding.dart';
 import 'hn/story_tile.dart';
 import 'rss/rss_item_tile.dart';
+import 'rss/rss_toolbar.dart';
 import 'tabnews/tabnews_post_tile.dart';
 
 class StoriesScreen extends ConsumerStatefulWidget {
@@ -97,7 +98,12 @@ class _StoriesScreenState extends ConsumerState<StoriesScreen>
       },
       child: Focus(
         autofocus: true,
-        child: _buildScaffold(context, l10n, categoryColors),
+        child: _buildScaffold(
+          context,
+          l10n,
+          categoryColors,
+          settings.viewMode,
+        ),
       ),
     );
   }
@@ -106,7 +112,9 @@ class _StoriesScreenState extends ConsumerState<StoriesScreen>
     BuildContext context,
     AppLocalizations l10n,
     AppCategoryColors categoryColors,
+    FeedViewMode viewMode,
   ) {
+    final isCards = viewMode == FeedViewMode.cards;
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.navStories),
@@ -138,6 +146,15 @@ class _StoriesScreenState extends ConsumerState<StoriesScreen>
             onPressed: () => _pasteLink(context, l10n),
           ),
           IconButton(
+            icon: Icon(
+              isCards ? Icons.view_list_outlined : Icons.grid_view_outlined,
+            ),
+            tooltip: isCards ? l10n.feedViewShowList : l10n.feedViewShowCards,
+            onPressed: () => ref.read(feedSourceRepositoryProvider).setViewMode(
+                  isCards ? FeedViewMode.list : FeedViewMode.cards,
+                ),
+          ),
+          IconButton(
             icon: const Icon(Icons.search_outlined),
             tooltip: l10n.searchTooltip,
             onPressed: () => context.go('/stories/search'),
@@ -152,9 +169,9 @@ class _StoriesScreenState extends ConsumerState<StoriesScreen>
       body: TabBarView(
         controller: _tabController,
         children: [
-          _HnFeed(ref: ref, l10n: l10n),
-          _TabNewsFeed(ref: ref, l10n: l10n),
-          _RssFeed(l10n: l10n),
+          _HnFeed(ref: ref, l10n: l10n, viewMode: viewMode),
+          _TabNewsFeed(ref: ref, l10n: l10n, viewMode: viewMode),
+          _RssFeed(l10n: l10n, viewMode: viewMode),
         ],
       ),
     );
@@ -424,10 +441,15 @@ class _ErrorState extends StatelessWidget {
 }
 
 class _HnFeed extends ConsumerWidget {
-  const _HnFeed({required this.ref, required this.l10n});
+  const _HnFeed({
+    required this.ref,
+    required this.l10n,
+    required this.viewMode,
+  });
 
   final WidgetRef ref;
   final AppLocalizations l10n;
+  final FeedViewMode viewMode;
 
   @override
   Widget build(BuildContext context, WidgetRef _) {
@@ -454,6 +476,7 @@ class _HnFeed extends ConsumerWidget {
             itemBuilder: (context, index) => StoryTile(
               storyId: ids[index],
               rank: index + 1,
+              viewMode: viewMode,
             ),
           );
         },
@@ -468,10 +491,15 @@ class _HnFeed extends ConsumerWidget {
 }
 
 class _TabNewsFeed extends ConsumerWidget {
-  const _TabNewsFeed({required this.ref, required this.l10n});
+  const _TabNewsFeed({
+    required this.ref,
+    required this.l10n,
+    required this.viewMode,
+  });
 
   final WidgetRef ref;
   final AppLocalizations l10n;
+  final FeedViewMode viewMode;
 
   @override
   Widget build(BuildContext context, WidgetRef _) {
@@ -496,7 +524,7 @@ class _TabNewsFeed extends ConsumerWidget {
           return ListView.builder(
             itemCount: posts.length,
             itemBuilder: (context, index) =>
-                TabNewsPostTile(post: posts[index]),
+                TabNewsPostTile(post: posts[index], viewMode: viewMode),
           );
         },
         error: (error, stack) => _ErrorState(
@@ -509,134 +537,17 @@ class _TabNewsFeed extends ConsumerWidget {
   }
 }
 
-/// Chip de filtro de categoria RSS: selecionado usa a cor da categoria
-/// (fundo suave + texto/ícone saturados via `context.categoryColors`);
-/// não-selecionado permanece neutro.
-class _CategoryFilterChip extends StatelessWidget {
-  const _CategoryFilterChip({
-    required this.category,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final RssCategory category;
-  final bool selected;
-  final VoidCallback onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final colors = context.categoryColors.rssCategory(category);
-    return Padding(
-      padding: EdgeInsets.only(right: context.spacing.sm),
-      child: FilterChip(
-        selected: selected,
-        onSelected: (_) => onSelected(),
-        avatar: Icon(
-          rssCategoryIcon(category),
-          size: 16,
-          color: selected ? colors.onSoft : colors.color,
-        ),
-        label: Text(rssCategoryLabel(category, l10n)),
-        backgroundColor: colors.soft.withAlpha(60),
-        selectedColor: colors.soft,
-        checkmarkColor: colors.onSoft,
-        labelStyle: TextStyle(
-          color: selected ? colors.onSoft : null,
-          fontWeight: selected ? FontWeight.w600 : null,
-        ),
-        side: BorderSide(
-          color: selected ? colors.color.withAlpha(120) : Colors.transparent,
-        ),
-      ),
-    );
-  }
-}
-
-/// Filtro em memória da aba RSS: `null` = "Todas" (usa
-/// [rssAllItemsProvider]); caso contrário, a categoria específica. Chips só
-/// aparecem p/ categorias habilitadas nas configurações.
-/// Cabeçalho da lista RSS: última atualização, ordenação (Recentes /
-/// Relevantes / Para você) e o briefing da edição quando a IA gerou um.
-class _RssHeader extends ConsumerWidget {
-  const _RssHeader({required this.lastAggregation});
-
-  final DateTime? lastAggregation;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context)!;
-    final spacing = context.spacing;
-    final theme = Theme.of(context);
-    final sort = ref.watch(rssSortProvider);
-    final briefing = ref.watch(latestBriefingProvider).valueOrNull;
-    return Padding(
-      padding:
-          EdgeInsets.symmetric(horizontal: spacing.md, vertical: spacing.xs),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            lastAggregation == null
-                ? l10n.rssNeverAggregated
-                : l10n.rssLastAggregation(
-                    rssRelativeTime(lastAggregation!, l10n),
-                  ),
-            style: theme.textTheme.labelSmall,
-          ),
-          SizedBox(height: spacing.xs),
-          Wrap(
-            spacing: spacing.sm,
-            children: [
-              for (final s in RssSort.values)
-                ChoiceChip(
-                  selected: sort == s,
-                  onSelected: (_) =>
-                      ref.read(rssSortProvider.notifier).state = s,
-                  label: Text(switch (s) {
-                    RssSort.recent => l10n.sortRecent,
-                    RssSort.relevant => l10n.sortRelevant,
-                    RssSort.forYou => l10n.sortForYou,
-                  }),
-                ),
-            ],
-          ),
-          if (briefing != null)
-            Card(
-              margin: EdgeInsets.only(top: spacing.sm),
-              child: ExpansionTile(
-                shape: const Border(),
-                leading: const Icon(Icons.auto_awesome_outlined),
-                title: Text(
-                  briefing.kind == 'morning'
-                      ? l10n.aiBriefingMorning
-                      : l10n.aiBriefingEvening,
-                ),
-                childrenPadding: EdgeInsets.all(spacing.md),
-                expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SafeMarkdownBody(data: briefing.text, selectable: true)
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 class _RssFeed extends ConsumerStatefulWidget {
-  const _RssFeed({required this.l10n});
+  const _RssFeed({required this.l10n, required this.viewMode});
 
   final AppLocalizations l10n;
+  final FeedViewMode viewMode;
 
   @override
   ConsumerState<_RssFeed> createState() => _RssFeedState();
 }
 
 class _RssFeedState extends ConsumerState<_RssFeed> {
-  RssCategory? _selectedCategory;
-
   Future<void> _refresh() async {
     try {
       await ref.read(rssAggregatorProvider).run();
@@ -653,59 +564,36 @@ class _RssFeedState extends ConsumerState<_RssFeed> {
     final l10n = widget.l10n;
     final lastAggregation =
         ref.watch(rssScheduleProvider).valueOrNull?.lastAggregation;
-    final spacing = context.spacing;
-    final enabledCategories =
-        ref.watch(rssSettingsProvider).valueOrNull?.enabledCategories ??
-            RssSettings.defaults.enabledCategories;
-
-    final itemsAsync = _selectedCategory == null
-        ? ref.watch(rssAllItemsProvider)
-        : ref.watch(rssItemsForCategoryProvider(_selectedCategory!));
-
-    final showChipBar = enabledCategories.length > 1;
+    final settings =
+        ref.watch(rssSettingsProvider).valueOrNull ?? RssSettings.defaults;
+    final sort = ref.watch(rssSortProvider);
+    final briefing = ref.watch(latestBriefingProvider).valueOrNull;
+    final items = ref.watch(rssItemsProvider).whenData(
+          (raw) => prioritizeRssItems(
+            sortRssItems(
+              raw,
+              sort,
+              llmScores:
+                  ref.watch(llmRssScoresProvider).valueOrNull ?? const {},
+              model: ref.watch(rankModelProvider).valueOrNull,
+            ),
+            categories: settings.priorityCategories,
+            keywords: settings.priorityKeywords,
+            byDay: sort == RssSort.recent,
+          ),
+        );
 
     return Column(
       children: [
-        if (showChipBar)
-          SizedBox(
-            height: 48,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: EdgeInsets.symmetric(
-                horizontal: spacing.md,
-                vertical: spacing.xs,
-              ),
-              children: [
-                Padding(
-                  padding: EdgeInsets.only(right: spacing.sm),
-                  child: FilterChip(
-                    selected: _selectedCategory == null,
-                    onSelected: (_) => setState(() => _selectedCategory = null),
-                    label: Text(l10n.rssFilterAll),
-                  ),
-                ),
-                for (final category in enabledCategories)
-                  _CategoryFilterChip(
-                    category: category,
-                    selected: _selectedCategory == category,
-                    onSelected: () =>
-                        setState(() => _selectedCategory = category),
-                  ),
-              ],
-            ),
-          ),
+        RssToolbar(
+          lastAggregation: lastAggregation,
+          items: items.valueOrNull ?? const [],
+        ),
         Expanded(
           child: RefreshIndicator(
             onRefresh: _refresh,
-            child: itemsAsync.when(
-              data: (rawItems) {
-                final items = sortRssItems(
-                  rawItems,
-                  ref.watch(rssSortProvider),
-                  llmScores:
-                      ref.watch(llmRssScoresProvider).valueOrNull ?? const {},
-                  model: ref.watch(rankModelProvider).valueOrNull,
-                );
+            child: items.when(
+              data: (items) {
                 if (items.isEmpty) {
                   return ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
@@ -713,7 +601,7 @@ class _RssFeedState extends ConsumerState<_RssFeed> {
                       const SizedBox(height: 120),
                       _EmptyState(
                         icon: Icons.rss_feed,
-                        message: enabledCategories.isEmpty
+                        message: settings.enabledCategories.isEmpty
                             ? l10n.rssNoCategoriesEnabled
                             : lastAggregation == null
                                 ? l10n.rssNeverAggregated
@@ -723,15 +611,16 @@ class _RssFeedState extends ConsumerState<_RssFeed> {
                     ],
                   );
                 }
+                final head = briefing == null ? 0 : 1;
                 return ListView.builder(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  itemCount: items.length + 1,
-                  itemBuilder: (context, index) {
-                    if (index == 0) {
-                      return _RssHeader(lastAggregation: lastAggregation);
-                    }
-                    return RssItemTile(item: items[index - 1]);
-                  },
+                  itemCount: items.length + head,
+                  itemBuilder: (context, index) => index < head
+                      ? _BriefingCard(briefing: briefing!)
+                      : RssItemTile(
+                          item: items[index - head],
+                          viewMode: widget.viewMode,
+                        ),
                 );
               },
               error: (error, stack) => _ErrorState(
@@ -743,6 +632,35 @@ class _RssFeedState extends ConsumerState<_RssFeed> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Briefing da edição quando a IA gerou um.
+class _BriefingCard extends StatelessWidget {
+  const _BriefingCard({required this.briefing});
+
+  final Briefing briefing;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final spacing = context.spacing;
+    return Card(
+      margin:
+          EdgeInsets.symmetric(horizontal: spacing.md, vertical: spacing.xs),
+      child: ExpansionTile(
+        shape: const Border(),
+        leading: const Icon(Icons.auto_awesome_outlined),
+        title: Text(
+          briefing.kind == 'morning'
+              ? l10n.aiBriefingMorning
+              : l10n.aiBriefingEvening,
+        ),
+        childrenPadding: EdgeInsets.all(spacing.md),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        children: [SafeMarkdownBody(data: briefing.text, selectable: true)],
+      ),
     );
   }
 }

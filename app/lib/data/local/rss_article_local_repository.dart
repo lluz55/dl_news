@@ -11,7 +11,7 @@ class RssArticleLocalRepository {
 
   static const _columns =
       'id, category, source_name, title, published_at, summary, content, saved, '
-      'media_url, media_type, duration_seconds';
+      'media_url, media_type, duration_seconds, image_url';
 
   static RssItem _fromRow(Map<String, Object?> row) {
     final published = row['published_at'] as int?;
@@ -29,6 +29,11 @@ class RssArticleLocalRepository {
       mediaUrl: row['media_url'] as String?,
       mediaType: row['media_type'] as String?,
       durationSeconds: row['duration_seconds'] as int?,
+      // '' = já procurado na matéria e não encontrado.
+      imageUrl: switch (row['image_url'] as String?) {
+        '' => null,
+        final url => url,
+      },
     );
   }
 
@@ -77,8 +82,8 @@ class RssArticleLocalRepository {
           '''
           INSERT INTO rss_articles
             (id, category, source_name, title, published_at, summary, fetched_at,
-             media_url, media_type, duration_seconds)
-          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+             media_url, media_type, duration_seconds, image_url)
+          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
           ON CONFLICT(id) DO UPDATE SET
             title = excluded.title,
             summary = excluded.summary,
@@ -86,6 +91,7 @@ class RssArticleLocalRepository {
             media_url = excluded.media_url,
             media_type = excluded.media_type,
             duration_seconds = excluded.duration_seconds,
+            image_url = COALESCE(excluded.image_url, rss_articles.image_url),
             fetched_at = excluded.fetched_at
           ''',
           [
@@ -99,11 +105,27 @@ class RssArticleLocalRepository {
             item.mediaUrl,
             item.mediaType,
             item.durationSeconds,
+            item.imageUrl,
           ],
         );
       }
     });
   }
+
+  /// Links de itens cuja capa ainda não foi procurada, mais novos primeiro.
+  Future<List<String>> idsWithoutImage(int limit) async {
+    final rows = await _db.crdt.query(
+      'SELECT id FROM rss_articles WHERE is_deleted = 0 AND image_url IS NULL '
+      'ORDER BY published_at DESC LIMIT ?1',
+      [limit],
+    );
+    return [for (final r in rows) r['id']! as String];
+  }
+
+  Future<void> setImage(String id, String url) => _db.crdt.execute(
+        'UPDATE rss_articles SET image_url = ?2 WHERE id = ?1',
+        [id, url],
+      );
 
   /// Link recebido pelo "Compartilhar": entra já salvo, só visível em Salvos.
   Future<void> upsertShared(String url, DateTime now) => _db.crdt.execute(

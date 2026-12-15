@@ -15,6 +15,7 @@ class RssItem {
     this.mediaUrl,
     this.mediaType,
     this.durationSeconds,
+    this.imageUrl,
   });
 
   final RssCategory category;
@@ -40,6 +41,9 @@ class RssItem {
   final String? mediaUrl;
   final String? mediaType;
   final int? durationSeconds;
+
+  /// Imagem de capa (do feed ou `og:image` da matéria).
+  final String? imageUrl;
 
   bool get isPodcast =>
       mediaUrl != null && (mediaType ?? '').startsWith('audio');

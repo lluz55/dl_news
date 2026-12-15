@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../data/providers.dart';
 import '../../../domain/hn/hn_providers.dart';
@@ -14,6 +13,7 @@ import '../../../l10n/gen/app_localizations.dart';
 import '../../theme/app_category_colors.dart';
 import '../../widgets/safe_markdown_body.dart';
 import 'tabnews_comment_tile.dart';
+import '../../widgets/open_link.dart';
 
 class TabNewsPostDetailScreen extends ConsumerStatefulWidget {
   const TabNewsPostDetailScreen({
@@ -313,8 +313,7 @@ class _PostHeader extends ConsumerWidget {
         if (url != null) ...[
           const SizedBox(height: 12),
           OutlinedButton.icon(
-            onPressed: () =>
-                launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+            onPressed: () => openLink(context, url),
             icon: const Icon(Icons.open_in_new),
             label: Text(post.urlHost ?? url),
           ),
@@ -331,10 +330,7 @@ class _PostHeader extends ConsumerWidget {
               selectable: true,
               onTapLink: (text, href, title) {
                 if (href != null) {
-                  launchUrl(
-                    Uri.parse(href),
-                    mode: LaunchMode.externalApplication,
-                  );
+                  openLink(context, href);
                 }
               },
               styleSheet: MarkdownStyleSheet(

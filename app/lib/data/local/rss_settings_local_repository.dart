@@ -15,12 +15,16 @@ class RssSettingsLocalRepository implements RssSettingsRepository {
   Stream<RssSettings> watchSettings() {
     return _db.crdt
         .watch(
-      'SELECT rss_categories FROM app_preferences WHERE id = ?1',
+      'SELECT rss_categories, rss_sources, rss_priority FROM app_preferences WHERE id = ?1',
       () => [_rowId],
     )
         .map((rows) {
       if (rows.isEmpty) return RssSettings.defaults;
-      return RssSettings.decode(rows.single['rss_categories'] as String?);
+      final r = rows.single;
+      return RssSettings.decode(r['rss_categories'] as String?).withExtras(
+        r['rss_sources'] as String?,
+        r['rss_priority'] as String?,
+      );
     });
   }
 
@@ -34,4 +38,16 @@ class RssSettingsLocalRepository implements RssSettingsRepository {
       [_rowId, RssSettings.encode(RssSettings(enabledCategories: categories))],
     );
   }
+
+  @override
+  Future<void> saveExtras(RssSettings settings) => _db.crdt.execute(
+        '''
+        INSERT INTO app_preferences (id, rss_sources, rss_priority)
+        VALUES (?1, ?2, ?3)
+        ON CONFLICT(id) DO UPDATE SET
+          rss_sources = excluded.rss_sources,
+          rss_priority = excluded.rss_priority
+        ''',
+        [_rowId, settings.encodeSources(), settings.encodePriority()],
+      );
 }
