@@ -307,7 +307,7 @@
           # real reportado pelo erro de mismatch.
           cli = pkgs.buildGoModule {
             pname = "dl-news-cli";
-            version = "0.1.0";
+            version = "0.2.0";
             src = ./cli;
             vendorHash = "sha256-sGk1jI+4/fZw7eSrR7fNJgwsHffhVbwwx53Hb8XAOj4=";
             env.CGO_ENABLED = "0";

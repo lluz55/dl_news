@@ -6,6 +6,8 @@ via [SemVer](https://semver.org/). Commits seguem
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-15
+
 ### Added
 - Aba RSS: filtro por vários temas, "Ver primeiro" (temas e palavras-chave),
   fontes padrão desativáveis/removíveis/restauráveis, capas das matérias e

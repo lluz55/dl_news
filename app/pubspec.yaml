@@ -4,7 +4,7 @@ publish_to: 'none'
 
 # Fonte única da versão do app (SPEC §15) — nunca hardcode em runtime,
 # leia via package_info_plus (ver lib/ui/screens/settings_screen.dart).
-version: 0.1.0+1
+version: 0.2.0+2002
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
